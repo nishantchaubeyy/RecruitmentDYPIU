@@ -28,10 +28,10 @@ export const PublicNavbar: React.FC = () => {
 
   return (
     <>
-      {/* ── Pill Navbar (In normal page flow, stays at top of page) ── */}
-      <header className="w-full px-4 sm:px-6 lg:px-8 py-3.5 relative z-30 bg-transparent">
+      {/* ── Sticky Pill Navbar (Moves/sticks with user while scrolling down) ── */}
+      <header className="sticky top-2 z-40 w-full px-4 sm:px-6 lg:px-8 py-2 transition-all duration-200">
         <nav
-          className="mx-auto flex items-center justify-between bg-white max-w-[1400px] h-[76px] rounded-[50px] px-4 sm:px-6 lg:pl-8 lg:pr-2 shadow-[0_4px_25px_rgba(0,0,0,0.08)] border border-[#E2E8F0]"
+          className="mx-auto flex items-center justify-between bg-white/95 backdrop-blur-md max-w-[1400px] h-[76px] rounded-[50px] px-4 sm:px-6 lg:pl-8 lg:pr-2 shadow-[0_8px_30px_rgba(0,0,0,0.12)] border border-[#E2E8F0]"
           aria-label="Main navigation"
         >
           {/* ── Left: Logo ───────────────────────────────────────────── */}

@@ -66,3 +66,25 @@
     @apply bg-white border border-[#DCE3EA] rounded-lg shadow-sm hover:border-[#B4CCE4] transition-all duration-200;
   }
 }
+
+/* ── Smooth Infinite Marquee Animation ── */
+@keyframes marquee-scroll {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+.animate-marquee {
+  display: inline-flex;
+  white-space: nowrap;
+  animation: marquee-scroll 22s linear infinite;
+  will-change: transform;
+}
+
+.animate-marquee:hover {
+  animation-play-state: paused;
+}
+

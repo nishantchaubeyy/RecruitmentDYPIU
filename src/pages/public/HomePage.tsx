@@ -122,13 +122,8 @@ export const HomePage: React.FC = () => {
           </div>
 
           {/* Scrolling Marquee Area */}
-          <div className="flex-1 overflow-hidden flex items-center h-full group">
-            <div
-              className="flex items-center whitespace-nowrap group-hover:[animation-play-state:paused]"
-              style={{
-                animation: 'marquee-scroll 20s linear infinite'
-              }}
-            >
+          <div className="flex-1 overflow-hidden flex items-center h-full relative">
+            <div className="animate-marquee">
               {/* First set */}
               <span className="text-[14.5px] font-semibold text-[#222] tracking-wide uppercase">EXPLORE OPPORTUNITIES AT DYPIU</span>
               <span className="mx-5 text-[#008670] text-[16px]">•</span>

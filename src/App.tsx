@@ -7,6 +7,7 @@ import { ToastProvider } from './context/ToastContext';
 import { PublicLayout } from './layouts/PublicLayout';
 import { ApplicantLayout } from './layouts/ApplicantLayout';
 import { AdminLayout } from './layouts/AdminLayout';
+import { ProtectedRoute } from './components/common/ProtectedRoute';
 
 // Public Pages
 import { HomePage } from './pages/public/HomePage';
@@ -77,34 +78,44 @@ export const App: React.FC = () => {
               <Route path="/application-success" element={<ApplicationSuccessPage />} />
             </Route>
 
-            {/* 2. Applicant Workspace Routes */}
-            <Route path="/applicant" element={<ApplicantLayout />}>
-              <Route index element={<Navigate to="/applicant/dashboard" replace />} />
-              <Route path="dashboard" element={<DashboardPage />} />
-              <Route path="applications" element={<MyApplicationsPage />} />
-              <Route path="applications/:applicationId" element={<ApplicationDetailPage />} />
-              <Route path="profile" element={<ProfilePage />} />
-              <Route path="documents" element={<DocumentCenterPage />} />
-              <Route path="notifications" element={<NotificationsPage />} />
-              <Route path="settings" element={<SettingsPage />} />
+            {/* 2. Applicant Workspace Routes (auth required) */}
+            <Route element={<ProtectedRoute allow={['applicant']} loginPath="/login" />}>
+              <Route path="/applicant" element={<ApplicantLayout />}>
+                <Route index element={<Navigate to="/applicant/dashboard" replace />} />
+                <Route path="dashboard" element={<DashboardPage />} />
+                <Route path="applications" element={<MyApplicationsPage />} />
+                <Route path="applications/:applicationId" element={<ApplicationDetailPage />} />
+                <Route path="profile" element={<ProfilePage />} />
+                <Route path="documents" element={<DocumentCenterPage />} />
+                <Route path="notifications" element={<NotificationsPage />} />
+                <Route path="settings" element={<SettingsPage />} />
+              </Route>
             </Route>
 
-            {/* 3. HR / Admin Portal Routes */}
+            {/* 3. HR / Admin Portal Routes (auth required) */}
             <Route path="/admin/login" element={<AdminLoginPage />} />
-            <Route path="/admin" element={<AdminLayout />}>
-              <Route index element={<Navigate to="/admin/dashboard" replace />} />
-              <Route path="dashboard" element={<AdminDashboardPage />} />
-              <Route path="jobs" element={<JobListPage />} />
-              <Route path="jobs/create" element={<JobCreateEditPage />} />
-              <Route path="applications" element={<ApplicationsListPage />} />
-              <Route path="applications/:applicationId" element={<CandidateProfilePage />} />
-              <Route path="screening" element={<ScreeningPage />} />
-              <Route path="interviews" element={<InterviewsPage />} />
-              <Route path="reports" element={<ReportsPage />} />
-              <Route path="notifications" element={<NotificationsPage />} />
-              <Route path="users" element={<UserManagementPage />} />
-              <Route path="audit-logs" element={<AuditLogsPage />} />
-              <Route path="settings" element={<AdminSettingsPage />} />
+            <Route
+              element={<ProtectedRoute allow={['super_admin', 'hr_admin', 'selection_committee']} loginPath="/admin/login" />}
+            >
+              <Route path="/admin" element={<AdminLayout />}>
+                <Route index element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="dashboard" element={<AdminDashboardPage />} />
+                <Route path="jobs" element={<JobListPage />} />
+                <Route path="jobs/create" element={<JobCreateEditPage />} />
+                <Route path="jobs/:jobId/edit" element={<JobCreateEditPage />} />
+                <Route path="applications" element={<ApplicationsListPage />} />
+                <Route path="applications/:applicationId" element={<CandidateProfilePage />} />
+                <Route path="screening" element={<ScreeningPage />} />
+                <Route path="interviews" element={<InterviewsPage />} />
+                <Route path="reports" element={<ReportsPage />} />
+                <Route path="notifications" element={<NotificationsPage />} />
+                {/* Super-admin-only */}
+                <Route element={<ProtectedRoute allow={['super_admin']} loginPath="/admin/login" />}>
+                  <Route path="users" element={<UserManagementPage />} />
+                </Route>
+                <Route path="audit-logs" element={<AuditLogsPage />} />
+                <Route path="settings" element={<AdminSettingsPage />} />
+              </Route>
             </Route>
 
             {/* Fallback */}

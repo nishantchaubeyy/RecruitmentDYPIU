@@ -4,6 +4,7 @@ import { StorageService } from '../../services/storageService';
 import { Application, ApplicationStatus, JobCategory } from '../../types';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { useToast } from '../../context/ToastContext';
+import { INSTITUTES_AND_DEPARTMENTS } from '../../data/mockData';
 import {
   FileCheck2,
   Search,
@@ -116,6 +117,17 @@ export const ApplicationsListPage: React.FC = () => {
               <option value="All">All Categories</option>
               <option value="Teaching">Teaching</option>
               <option value="Non-Teaching">Non-Teaching</option>
+            </select>
+
+            <select
+              value={instituteFilter}
+              onChange={e => setInstituteFilter(e.target.value)}
+              className="px-2.5 py-1 bg-gray-50 border border-[#DCE3EA] rounded text-xs font-semibold text-[#172033] max-w-[180px]"
+            >
+              <option value="All">All Institutes</option>
+              {Object.keys(INSTITUTES_AND_DEPARTMENTS).map(inst => (
+                <option key={inst} value={inst}>{inst}</option>
+              ))}
             </select>
 
             <div className="relative w-48 sm:w-56">

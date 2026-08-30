@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useLocation, Link, useNavigate } from 'react-router-dom';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
 import { Logo } from '../../components/common/Logo';
 import { MailCheck, ArrowRight, RefreshCw, CheckCircle2 } from 'lucide-react';
 
@@ -8,7 +9,10 @@ export const VerifyEmailPage: React.FC = () => {
   const location = useLocation();
   const navigate = useNavigate();
   const { showToast } = useToast();
-  const email = (location.state as { email?: string })?.email || 'candidate@example.com';
+  const { verifyEmail } = useAuth();
+  const state = location.state as { email?: string; demoCode?: string } | null;
+  const email = state?.email || 'candidate@example.com';
+  const demoCode = state?.demoCode;
   const [otp, setOtp] = useState(['', '', '', '', '', '']);
 
   const handleOtpChange = (idx: number, val: string) => {
@@ -26,12 +30,21 @@ export const VerifyEmailPage: React.FC = () => {
 
   const handleVerify = (e: React.FormEvent) => {
     e.preventDefault();
+    const result = verifyEmail(otp.join(''));
+    if (!result.ok) {
+      showToast(result.reason || 'Verification failed.', 'error');
+      return;
+    }
     showToast('Email address verified successfully. Welcome to DYPIU Recruitment Portal!', 'success');
     navigate('/applicant/dashboard');
   };
 
   const handleResend = () => {
-    showToast('A fresh verification code has been dispatched to your email.', 'info');
+    // TODO(backend): re-dispatch the code via email.
+    showToast(
+      demoCode ? `Demo verification code: ${demoCode}` : 'A fresh verification code has been dispatched to your email.',
+      'info'
+    );
   };
 
   return (
@@ -49,6 +62,11 @@ export const VerifyEmailPage: React.FC = () => {
         <p className="text-xs text-[#5F6B7A] max-w-sm mx-auto">
           We've sent a 6-digit verification code to <span className="font-semibold text-[#123A63]">{email}</span>.
         </p>
+        {demoCode && (
+          <p className="text-[11px] text-[#5F6B7A] max-w-sm mx-auto bg-amber-50 border border-amber-200 rounded px-3 py-1.5">
+            Demo mode: your verification code is <span className="font-mono font-bold text-[#123A63]">{demoCode}</span>
+          </p>
+        )}
       </div>
 
       <div className="mt-8 sm:mx-auto sm:w-full sm:max-w-md">

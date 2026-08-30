@@ -184,6 +184,13 @@ export const JobListPage: React.FC = () => {
                       >
                         <Eye className="w-3.5 h-3.5" />
                       </Link>
+                      <Link
+                        to={`/admin/jobs/${job.id}/edit`}
+                        className="p-1.5 text-gray-500 hover:text-[#123A63] hover:bg-gray-100 rounded inline-block"
+                        title="Edit Vacancy"
+                      >
+                        <Edit className="w-3.5 h-3.5" />
+                      </Link>
                       <button
                         onClick={() => handleDuplicate(job.id)}
                         className="p-1.5 text-gray-500 hover:text-[#007D82] hover:bg-gray-100 rounded inline-block"

@@ -8,7 +8,8 @@ import {
   User,
   HRComment,
   StatusHistoryItem,
-  InterviewEvaluation
+  InterviewEvaluation,
+  ApplicationDocument
 } from '../types';
 import {
   INITIAL_JOBS,
@@ -16,17 +17,37 @@ import {
   INITIAL_INTERVIEWS,
   INITIAL_AUDIT_LOGS,
   INITIAL_NOTIFICATIONS,
-  INITIAL_USERS
+  INITIAL_USERS,
+  INITIAL_DOCUMENTS,
+  GUEST_USER,
+  verifyPassword
 } from '../data/mockData';
 
+// v2: users now carry password hashes / verification; current user defaults to guest.
 const STORAGE_KEYS = {
-  JOBS: 'dypiu_portal_jobs_v1',
-  APPLICATIONS: 'dypiu_portal_applications_v1',
-  INTERVIEWS: 'dypiu_portal_interviews_v1',
-  AUDIT_LOGS: 'dypiu_portal_audit_logs_v1',
-  NOTIFICATIONS: 'dypiu_portal_notifications_v1',
-  USERS: 'dypiu_portal_users_v1',
-  CURRENT_USER: 'dypiu_portal_current_user_v1'
+  JOBS: 'dypiu_portal_jobs_v2',
+  APPLICATIONS: 'dypiu_portal_applications_v2',
+  INTERVIEWS: 'dypiu_portal_interviews_v2',
+  AUDIT_LOGS: 'dypiu_portal_audit_logs_v2',
+  NOTIFICATIONS: 'dypiu_portal_notifications_v2',
+  USERS: 'dypiu_portal_users_v2',
+  CURRENT_USER: 'dypiu_portal_current_user_v2',
+  DOCUMENTS: 'dypiu_portal_documents_v2',
+  SETTINGS: 'dypiu_portal_settings_v2'
+};
+
+export interface AdminSettings {
+  retentionMonths: number;
+  maxUploadSizeMB: number;
+  autoCloseDeadlines: boolean;
+  emailDigestFrequency: string;
+}
+
+const DEFAULT_SETTINGS: AdminSettings = {
+  retentionMonths: 12,
+  maxUploadSizeMB: 5,
+  autoCloseDeadlines: true,
+  emailDigestFrequency: 'Daily at 08:00 AM'
 };
 
 // Initialize Storage with fallback
@@ -53,6 +74,7 @@ export const StorageService = {
     initStorage(STORAGE_KEYS.AUDIT_LOGS, INITIAL_AUDIT_LOGS);
     initStorage(STORAGE_KEYS.NOTIFICATIONS, INITIAL_NOTIFICATIONS);
     initStorage(STORAGE_KEYS.USERS, INITIAL_USERS);
+    initStorage(STORAGE_KEYS.DOCUMENTS, INITIAL_DOCUMENTS);
   },
 
   resetToDefaults() {
@@ -66,18 +88,39 @@ export const StorageService = {
 
   // --- Auth / Current User ---
   getCurrentUser(): User {
-    const defaultUser = INITIAL_USERS[0]; // Super admin by default for smooth demonstration
+    // Default is an unauthenticated guest — never a Super Admin.
     try {
       const stored = localStorage.getItem(STORAGE_KEYS.CURRENT_USER);
       if (stored) return JSON.parse(stored);
     } catch {
       // fallback
     }
-    return defaultUser;
+    return GUEST_USER;
   },
 
+  // Persist the active user WITHOUT emitting a login audit event.
+  // Use logLogin() only on genuine authentication.
   setCurrentUser(user: User) {
     localStorage.setItem(STORAGE_KEYS.CURRENT_USER, JSON.stringify(user));
+  },
+
+  getUserByEmail(email: string): User | undefined {
+    return this.getUsers().find(u => u.email.toLowerCase() === email.trim().toLowerCase());
+  },
+
+  // Validate credentials against the stored user record.
+  authenticate(
+    email: string,
+    password: string
+  ): { ok: true; user: User } | { ok: false; reason: string } {
+    const user = this.getUserByEmail(email);
+    if (!user) return { ok: false, reason: 'No account exists for this email address.' };
+    if (user.status === 'Inactive') return { ok: false, reason: 'This account has been deactivated. Contact the administrator.' };
+    if (!verifyPassword(password, user.passwordHash)) return { ok: false, reason: 'Incorrect email or password.' };
+    return { ok: true, user };
+  },
+
+  logLogin(user: User) {
     this.logAction({
       userId: user.id,
       userName: user.name,
@@ -85,7 +128,20 @@ export const StorageService = {
       action: 'USER_LOGIN',
       resource: 'AUTH',
       resourceId: user.id,
-      details: `User logged in with role ${user.role}`
+      details: `User authenticated with role ${user.role}`
+    });
+  },
+
+  logLogout(user: User) {
+    if (user.isGuest) return;
+    this.logAction({
+      userId: user.id,
+      userName: user.name,
+      userRole: user.role,
+      action: 'USER_LOGOUT',
+      resource: 'AUTH',
+      resourceId: user.id,
+      details: `User signed out`
     });
   },
 
@@ -101,7 +157,14 @@ export const StorageService = {
   createJob(jobData: Omit<Job, 'id' | 'referenceNumber' | 'postedDate' | 'applicationsCount'>, currentUser: User): Job {
     const jobs = this.getJobs();
     const prefix = jobData.category === 'Teaching' ? 'T' : 'NT';
-    const num = (jobs.length + 1).toString().padStart(2, '0');
+    // Derive the next number from the highest existing suffix for this category
+    // so numbering is per-category and cannot collide with an existing reference.
+    const re = new RegExp(`/${prefix}-(\\d+)$`);
+    const maxNum = jobs.reduce((max, j) => {
+      const m = j.referenceNumber.match(re);
+      return m ? Math.max(max, parseInt(m[1], 10)) : max;
+    }, 0);
+    const num = (maxNum + 1).toString().padStart(2, '0');
     const referenceNumber = `DYPIU/REC/2026/${prefix}-${num}`;
     
     const newJob: Job = {
@@ -286,6 +349,12 @@ export const StorageService = {
 
     const currentApp = apps[index];
     const oldStatus = currentApp.status;
+
+    // Enforce the allowed state machine (no-op if already in the target status).
+    if (newStatus !== oldStatus && !this.getAllowedNextStatuses(oldStatus).includes(newStatus)) {
+      throw new Error(`Invalid status transition: "${oldStatus}" → "${newStatus}".`);
+    }
+
     const now = new Date();
     const dateStr = now.toISOString().replace('T', ' ').substring(0, 16);
 
@@ -596,5 +665,61 @@ export const StorageService = {
     });
 
     return users[index];
+  },
+
+  updateUser(userId: string, updates: Partial<User>): User | undefined {
+    const users = this.getUsers();
+    const index = users.findIndex(u => u.id === userId);
+    if (index === -1) return undefined;
+    users[index] = { ...users[index], ...updates };
+    localStorage.setItem(STORAGE_KEYS.USERS, JSON.stringify(users));
+    return users[index];
+  },
+
+  // --- Candidate Documents (per-user vault) ---
+  getDocuments(userId: string): ApplicationDocument[] {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEYS.DOCUMENTS);
+      const map: Record<string, ApplicationDocument[]> = stored ? JSON.parse(stored) : {};
+      return map[userId] || [];
+    } catch {
+      return [];
+    }
+  },
+
+  saveDocuments(userId: string, docs: ApplicationDocument[]) {
+    let map: Record<string, ApplicationDocument[]> = {};
+    try {
+      const stored = localStorage.getItem(STORAGE_KEYS.DOCUMENTS);
+      if (stored) map = JSON.parse(stored);
+    } catch {
+      map = {};
+    }
+    map[userId] = docs;
+    localStorage.setItem(STORAGE_KEYS.DOCUMENTS, JSON.stringify(map));
+  },
+
+  // --- Admin Settings ---
+  getSettings(): AdminSettings {
+    try {
+      const stored = localStorage.getItem(STORAGE_KEYS.SETTINGS);
+      if (stored) return { ...DEFAULT_SETTINGS, ...JSON.parse(stored) };
+    } catch {
+      // fallback
+    }
+    return { ...DEFAULT_SETTINGS };
+  },
+
+  saveSettings(settings: AdminSettings, currentUser: User) {
+    localStorage.setItem(STORAGE_KEYS.SETTINGS, JSON.stringify(settings));
+    this.logAction({
+      userId: currentUser.id,
+      userName: currentUser.name,
+      userRole: currentUser.role,
+      action: 'SETTINGS_UPDATED',
+      resource: 'SETTINGS',
+      resourceId: 'portal',
+      details: `Updated portal operational settings`
+    });
   }
 };

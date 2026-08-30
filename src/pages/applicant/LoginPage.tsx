@@ -23,15 +23,23 @@ export const LoginPage: React.FC = () => {
       return;
     }
 
-    login(email, 'applicant');
-    showToast(`Welcome back, ${email}`, 'success');
+    const result = login(email, password, 'applicant');
+    if (!result.ok) {
+      showToast(result.reason || 'Sign in failed.', 'error');
+      return;
+    }
+    showToast(`Welcome back, ${result.user?.name || email}`, 'success');
     navigate(redirectPath);
   };
 
   const handleDemoCandidateLogin = () => {
     setEmail('rajesh.sharma@example.com');
     setPassword('DemoPass@2026');
-    login('rajesh.sharma@example.com', 'applicant');
+    const result = login('rajesh.sharma@example.com', 'DemoPass@2026', 'applicant');
+    if (!result.ok) {
+      showToast(result.reason || 'Sign in failed.', 'error');
+      return;
+    }
     showToast('Logged in as Demo Candidate (Dr. Rajesh Sharma)', 'success');
     navigate('/applicant/dashboard');
   };

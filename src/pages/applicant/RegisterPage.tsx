@@ -24,7 +24,7 @@ export const RegisterPage: React.FC = () => {
   const [captchaInput, setCaptchaInput] = useState('');
   const [captchaCode, setCaptchaCode] = useState('7K9P2');
 
-  const { login } = useAuth();
+  const { register } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
@@ -56,9 +56,21 @@ export const RegisterPage: React.FC = () => {
       return;
     }
 
-    login(email, 'applicant');
-    showToast('Account created successfully. Verification email dispatched.', 'success');
-    navigate('/verify-email', { state: { email } });
+    const result = register({
+      name: `${firstName.trim()} ${lastName.trim()}`.trim(),
+      email: email.trim(),
+      phone: phone.trim(),
+      password
+    });
+
+    if (!result.ok) {
+      showToast(result.reason || 'Registration failed.', 'error');
+      return;
+    }
+
+    // TODO(backend): send the verification code by email instead of surfacing it.
+    showToast('Account created. Enter the verification code shown to continue.', 'success');
+    navigate('/verify-email', { state: { email, demoCode: result.verificationCode } });
   };
 
   return (

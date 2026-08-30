@@ -28,9 +28,9 @@ export const InterviewsPage: React.FC = () => {
   const [selectedInterview, setSelectedInterview] = useState<Interview | null>(null);
 
   // Scorecard state
-  const [academicScore, setAcademicScore] = useState(9);
+  const [academicScore, setAcademicScore] = useState(8);
   const [domainScore, setDomainScore] = useState(8);
-  const [commScore, setCommScore] = useState(9);
+  const [commScore, setCommScore] = useState(8);
   const [recommendation, setRecommendation] = useState<'Strongly Recommend' | 'Recommend' | 'Neutral' | 'Do Not Recommend'>('Strongly Recommend');
   const [evalComments, setEvalComments] = useState('');
 

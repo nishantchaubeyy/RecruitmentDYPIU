@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { StorageService } from '../../services/storageService';
 import { User, UserRole } from '../../types';
+import { hashPassword } from '../../data/mockData';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Modal } from '../../components/common/Modal';
@@ -19,7 +20,7 @@ import {
 } from 'lucide-react';
 
 export const UserManagementPage: React.FC = () => {
-  const { currentUser } = useAuth();
+  const { currentUser, updateCurrentUser } = useAuth();
   const { showToast } = useToast();
   const [users, setUsers] = useState<User[]>([]);
   const [createUserModalOpen, setCreateUserModalOpen] = useState(false);
@@ -51,24 +52,49 @@ export const UserManagementPage: React.FC = () => {
       email,
       role,
       institute,
-      department
-    }, currentUser);
+      department,
+      // TODO(backend): email a one-time password / invite instead of a default.
+      passwordHash: hashPassword('ChangeMe@2026'),
+      emailVerified: true
+    } as Omit<User, 'id' | 'createdAt' | 'status'>, currentUser);
 
-    showToast(`Administrative account created for ${name}`, 'success');
+    showToast(`Account created for ${name}. Temporary password: ChangeMe@2026`, 'success');
     setCreateUserModalOpen(false);
     setName('');
     setEmail('');
     loadUsers();
   };
 
+  const activeSuperAdmins = () =>
+    StorageService.getUsers().filter(u => u.role === 'super_admin' && u.status === 'Active');
+
   const handleToggleStatus = (userId: string, userName: string) => {
+    if (userId === currentUser.id) {
+      showToast('You cannot deactivate your own account.', 'error');
+      return;
+    }
+    const target = StorageService.getUsers().find(u => u.id === userId);
+    if (target?.role === 'super_admin' && target.status === 'Active' && activeSuperAdmins().length <= 1) {
+      showToast('Cannot deactivate the last active Super Administrator.', 'error');
+      return;
+    }
     StorageService.toggleUserStatus(userId, currentUser);
     showToast(`Account status updated for ${userName}`, 'info');
     loadUsers();
   };
 
   const handleChangeRole = (userId: string, newRole: UserRole) => {
+    const target = StorageService.getUsers().find(u => u.id === userId);
+    // Protect the last active super admin from being demoted.
+    if (target?.role === 'super_admin' && newRole !== 'super_admin' && activeSuperAdmins().length <= 1) {
+      showToast('Cannot change the role of the last active Super Administrator.', 'error');
+      return;
+    }
     StorageService.updateUserRole(userId, newRole, currentUser);
+    // Keep the live session in sync if an admin changed their own role.
+    if (userId === currentUser.id) {
+      updateCurrentUser({ role: newRole });
+    }
     showToast('User role updated successfully', 'success');
     loadUsers();
   };

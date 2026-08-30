@@ -1,17 +1,13 @@
-import React, { useState } from 'react';
-import { useNavigate, Link } from 'react-router-dom';
+import React, { useState, useEffect } from 'react';
+import { useNavigate, Link, useParams } from 'react-router-dom';
 import { StorageService } from '../../services/storageService';
 import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
-import { JobCategory, EmploymentType } from '../../types';
+import { JobCategory, EmploymentType, JobStatus } from '../../types';
 import { INSTITUTES_AND_DEPARTMENTS } from '../../data/mockData';
 import {
-  Briefcase,
-  Building,
-  GraduationCap,
   Save,
   CheckCircle2,
-  AlertTriangle,
   ArrowRight,
   ArrowLeft,
   Plus,
@@ -20,10 +16,13 @@ import {
 
 export const JobCreateEditPage: React.FC = () => {
   const navigate = useNavigate();
+  const { jobId } = useParams<{ jobId: string }>();
+  const isEdit = !!jobId;
   const { currentUser } = useAuth();
   const { showToast } = useToast();
 
   const [formSection, setFormSection] = useState<1 | 2 | 3>(1);
+  const [notFound, setNotFound] = useState(false);
 
   // Section 1: Basic Information
   const [title, setTitle] = useState('');
@@ -60,6 +59,33 @@ export const JobCreateEditPage: React.FC = () => {
     'Experience Certificates',
     'Selected Research Papers'
   ]);
+  const [newDoc, setNewDoc] = useState('');
+
+  // Load an existing job when editing.
+  useEffect(() => {
+    if (!jobId) return;
+    const job = StorageService.getJobById(jobId);
+    if (!job) {
+      setNotFound(true);
+      return;
+    }
+    setTitle(job.title);
+    setCategory(job.category);
+    setInstitute(job.institute);
+    setDepartment(job.department);
+    setEmploymentType(job.employmentType);
+    setLocation(job.location);
+    setPositions(job.positions);
+    setMinQualification(job.minQualification);
+    setMinExperience(job.minExperience);
+    setSalaryBand(job.salaryBand);
+    setOverview(job.overview);
+    setResponsibilities(job.responsibilities);
+    setRequirements(job.requirements);
+    setSkills(job.skills);
+    setDeadline(job.deadline);
+    setRequiredDocuments(job.requiredDocuments);
+  }, [jobId]);
 
   const institutesList = Object.keys(INSTITUTES_AND_DEPARTMENTS);
   const departmentsList = INSTITUTES_AND_DEPARTMENTS[institute] || [];
@@ -70,14 +96,14 @@ export const JobCreateEditPage: React.FC = () => {
     if (deps.length > 0) setDepartment(deps[0]);
   };
 
-  const handleSave = (status: 'Draft' | 'Published') => {
+  const handleSave = (status: JobStatus) => {
     if (!title.trim() || !minQualification.trim()) {
       showToast('Please fill in the Position Title and Minimum Qualification.', 'error');
-      setFormSection(1);
+      setFormSection(minQualification.trim() ? 1 : 2);
       return;
     }
 
-    const created = StorageService.createJob({
+    const payload = {
       title,
       category,
       institute,
@@ -95,11 +121,78 @@ export const JobCreateEditPage: React.FC = () => {
       requirements,
       skills,
       requiredDocuments
-    }, currentUser);
+    };
 
-    showToast(`Vacancy ${status === 'Published' ? 'published live' : 'saved as draft'} with reference ${created.referenceNumber}`, 'success');
+    if (isEdit && jobId) {
+      const updated = StorageService.updateJob(jobId, payload, currentUser);
+      showToast(`Vacancy updated${status === 'Published' ? ' and published' : ''} — ${updated?.referenceNumber}`, 'success');
+    } else {
+      const created = StorageService.createJob(payload, currentUser);
+      showToast(`Vacancy ${status === 'Published' ? 'published live' : 'saved as draft'} with reference ${created.referenceNumber}`, 'success');
+    }
     navigate('/admin/jobs');
   };
+
+  if (notFound) {
+    return (
+      <div className="bg-white rounded-xl border border-[#DCE3EA] p-12 text-center space-y-3">
+        <h3 className="text-base font-bold text-[#123A63]">Vacancy Not Found</h3>
+        <p className="text-xs text-[#5F6B7A]">The requested vacancy could not be loaded for editing.</p>
+        <Link to="/admin/jobs" className="btn-primary text-xs py-2 px-4 inline-block">
+          Back to Vacancies
+        </Link>
+      </div>
+    );
+  }
+
+  // Small reusable list editor.
+  const ListEditor = (
+    label: string,
+    items: string[],
+    setItems: (v: string[]) => void,
+    draft: string,
+    setDraft: (v: string) => void,
+    placeholder: string
+  ) => (
+    <div>
+      <label className="form-label">{label}</label>
+      <div className="space-y-2">
+        {items.map((r, idx) => (
+          <div key={idx} className="flex items-center gap-2 text-xs">
+            <span className="flex-1 p-2 bg-gray-50 rounded border border-gray-200">{r}</span>
+            <button
+              type="button"
+              onClick={() => setItems(items.filter((_, i) => i !== idx))}
+              className="text-red-500 hover:text-red-700"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        ))}
+      </div>
+      <div className="flex gap-2 pt-2">
+        <input
+          type="text"
+          value={draft}
+          onChange={e => setDraft(e.target.value)}
+          placeholder={placeholder}
+          className="form-input text-xs flex-1"
+        />
+        <button
+          type="button"
+          onClick={() => {
+            if (draft.trim()) {
+              setItems([...items, draft.trim()]);
+              setDraft('');
+            }
+          }}
+          className="btn-secondary text-xs px-3"
+        >
+          Add
+        </button>
+      </div>
+    </div>
+  );
 
   return (
     <div className="max-w-4xl mx-auto space-y-6 pb-16">
@@ -109,9 +202,9 @@ export const JobCreateEditPage: React.FC = () => {
           <nav className="flex items-center gap-2 text-xs text-[#5F6B7A] mb-1">
             <Link to="/admin/jobs" className="hover:text-[#123A63]">Vacancies</Link>
             <span>/</span>
-            <span className="font-semibold text-[#123A63]">Create Vacancy</span>
+            <span className="font-semibold text-[#123A63]">{isEdit ? 'Edit Vacancy' : 'Create Vacancy'}</span>
           </nav>
-          <h1 className="text-xl font-bold text-[#123A63]">Create University Vacancy</h1>
+          <h1 className="text-xl font-bold text-[#123A63]">{isEdit ? 'Edit University Vacancy' : 'Create University Vacancy'}</h1>
         </div>
 
         <div className="flex items-center gap-2">
@@ -129,7 +222,7 @@ export const JobCreateEditPage: React.FC = () => {
             className="btn-primary text-xs py-2 px-4 flex items-center gap-1.5 shadow-sm font-bold"
           >
             <CheckCircle2 className="w-3.5 h-3.5" />
-            <span>Publish Vacancy</span>
+            <span>{isEdit ? 'Save & Publish' : 'Publish Vacancy'}</span>
           </button>
         </div>
       </div>
@@ -303,45 +396,9 @@ export const JobCreateEditPage: React.FC = () => {
               />
             </div>
 
-            {/* Responsibilities */}
-            <div>
-              <label className="form-label">Key Responsibilities</label>
-              <div className="space-y-2">
-                {responsibilities.map((r, idx) => (
-                  <div key={idx} className="flex items-center gap-2 text-xs">
-                    <span className="flex-1 p-2 bg-gray-50 rounded border border-gray-200">{r}</span>
-                    <button
-                      type="button"
-                      onClick={() => setResponsibilities(responsibilities.filter((_, i) => i !== idx))}
-                      className="text-red-500 hover:text-red-700"
-                    >
-                      <Trash2 className="w-3.5 h-3.5" />
-                    </button>
-                  </div>
-                ))}
-              </div>
-              <div className="flex gap-2 pt-2">
-                <input
-                  type="text"
-                  value={newResp}
-                  onChange={e => setNewResp(e.target.value)}
-                  placeholder="Add duty..."
-                  className="form-input text-xs flex-1"
-                />
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (newResp.trim()) {
-                      setResponsibilities([...responsibilities, newResp.trim()]);
-                      setNewResp('');
-                    }
-                  }}
-                  className="btn-secondary text-xs px-3"
-                >
-                  Add
-                </button>
-              </div>
-            </div>
+            {ListEditor('Key Responsibilities', responsibilities, setResponsibilities, newResp, setNewResp, 'Add duty...')}
+            {ListEditor('Eligibility Requirements', requirements, setRequirements, newReq, setNewReq, 'Add requirement...')}
+            {ListEditor('Preferred Skills / Competencies', skills, setSkills, newSkill, setNewSkill, 'Add skill...')}
           </div>
         )}
 
@@ -362,16 +419,14 @@ export const JobCreateEditPage: React.FC = () => {
               </span>
             </div>
 
-            <div>
-              <label className="form-label">Mandatory Candidate Documents</label>
-              <div className="flex flex-wrap gap-2 pt-1">
-                {requiredDocuments.map((doc, idx) => (
-                  <span key={idx} className="px-3 py-1 bg-teal-50 text-[#007D82] border border-teal-200 rounded text-xs font-semibold">
-                    {doc}
-                  </span>
-                ))}
-              </div>
-            </div>
+            {ListEditor(
+              'Mandatory Candidate Documents',
+              requiredDocuments,
+              setRequiredDocuments,
+              newDoc,
+              setNewDoc,
+              'Add required document...'
+            )}
           </div>
         )}
 
@@ -408,7 +463,7 @@ export const JobCreateEditPage: React.FC = () => {
               className="btn-primary text-xs py-2.5 px-6 font-bold flex items-center gap-2 shadow-sm"
             >
               <CheckCircle2 className="w-4 h-4 text-[#279B63]" />
-              <span>Publish Vacancy to Public Portal</span>
+              <span>{isEdit ? 'Save & Publish Vacancy' : 'Publish Vacancy to Public Portal'}</span>
             </button>
           )}
         </div>

@@ -11,6 +11,18 @@ export interface User {
   status: 'Active' | 'Inactive';
   createdAt: string;
   lastLogin?: string;
+  // TODO(backend): replace with a real password hash + verification issued server-side.
+  passwordHash?: string;
+  emailVerified?: boolean;
+  verificationCode?: string;
+  isGuest?: boolean;
+  // Optional candidate master-profile fields (persisted from ProfilePage).
+  dob?: string;
+  gender?: string;
+  nationality?: string;
+  currentAddress?: string;
+  permanentAddress?: string;
+  skills?: string[];
 }
 
 export type JobCategory = 'Teaching' | 'Non-Teaching';

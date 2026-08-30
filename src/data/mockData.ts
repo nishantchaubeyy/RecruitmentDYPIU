@@ -1,4 +1,13 @@
-import { Job, Application, Interview, AuditLog, NotificationItem, User } from '../types';
+import { Job, Application, Interview, AuditLog, NotificationItem, User, ApplicationDocument } from '../types';
+
+// Seeded Document Center vaults, keyed by user id (demo applicant only).
+export const INITIAL_DOCUMENTS: Record<string, ApplicationDocument[]> = {
+  'usr-applicant-1': [
+    { id: 'doc-101', documentType: 'Curriculum Vitae / Resume', fileName: 'Dr_Rajesh_Sharma_Academic_CV_2026.pdf', fileSize: '1.4 MB', uploadedAt: '2026-08-11 14:10', verified: true },
+    { id: 'doc-102', documentType: 'Doctoral Degree & Transcripts', fileName: 'IIT_Bombay_PhD_Degree_Provisional.pdf', fileSize: '2.9 MB', uploadedAt: '2026-08-11 14:15', verified: true },
+    { id: 'doc-103', documentType: 'Experience & Relieving Letters', fileName: 'Symbiosis_Experience_Certificates.pdf', fileSize: '1.8 MB', uploadedAt: '2026-08-11 14:20', verified: true }
+  ]
+};
 
 export const INSTITUTES_AND_DEPARTMENTS: { [key: string]: string[] } = {
   'School of Engineering & Technology': [
@@ -40,6 +49,12 @@ export const INSTITUTES_AND_DEPARTMENTS: { [key: string]: string[] } = {
   ]
 };
 
+// Demo credentials (prototype only). The apparent "hash" is a reversible stub.
+// TODO(backend): replace hashPassword/verifyPassword with real server-side hashing.
+export const hashPassword = (plain: string): string => `stub$${btoa(unescape(encodeURIComponent(plain)))}`;
+export const verifyPassword = (plain: string, hash?: string): boolean =>
+  !!hash && hash === hashPassword(plain);
+
 export const INITIAL_USERS: User[] = [
   {
     id: 'usr-admin-1',
@@ -50,7 +65,9 @@ export const INITIAL_USERS: User[] = [
     institute: 'Central Administration & Support',
     status: 'Active',
     createdAt: '2025-01-10',
-    lastLogin: '2026-08-25 10:15 AM'
+    lastLogin: '2026-08-25 10:15 AM',
+    passwordHash: hashPassword('UniversitySecure@2026'),
+    emailVerified: true
   },
   {
     id: 'usr-hr-1',
@@ -61,7 +78,9 @@ export const INITIAL_USERS: User[] = [
     institute: 'Central Administration & Support',
     status: 'Active',
     createdAt: '2025-02-01',
-    lastLogin: '2026-08-25 11:30 AM'
+    lastLogin: '2026-08-25 11:30 AM',
+    passwordHash: hashPassword('UniversitySecure@2026'),
+    emailVerified: true
   },
   {
     id: 'usr-committee-1',
@@ -72,7 +91,9 @@ export const INITIAL_USERS: User[] = [
     institute: 'School of Engineering & Technology',
     status: 'Active',
     createdAt: '2025-03-15',
-    lastLogin: '2026-08-24 04:45 PM'
+    lastLogin: '2026-08-24 04:45 PM',
+    passwordHash: hashPassword('UniversitySecure@2026'),
+    emailVerified: true
   },
   {
     id: 'usr-applicant-1',
@@ -82,9 +103,23 @@ export const INITIAL_USERS: User[] = [
     phone: '+91 98230 45678',
     status: 'Active',
     createdAt: '2026-08-10',
-    lastLogin: '2026-08-25 09:00 AM'
+    lastLogin: '2026-08-25 09:00 AM',
+    passwordHash: hashPassword('DemoPass@2026'),
+    emailVerified: true
   }
 ];
+
+// Guest / unauthenticated sentinel. Never a Super Admin by default.
+export const GUEST_USER: User = {
+  id: 'usr-guest',
+  name: 'Guest',
+  email: '',
+  role: 'applicant',
+  status: 'Active',
+  createdAt: '2026-01-01',
+  isGuest: true,
+  emailVerified: false
+};
 
 export const INITIAL_JOBS: Job[] = [
   {

@@ -27,7 +27,7 @@ export const ApplicantLayout: React.FC = () => {
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
 
   const notifications = StorageService.getNotifications().filter(
-    n => (n.userId === currentUser.id || n.userId === 'all') && !n.isRead
+    n => n.userId === currentUser.id && n.recipientRole === 'applicant' && !n.isRead
   );
 
   const navItems = [

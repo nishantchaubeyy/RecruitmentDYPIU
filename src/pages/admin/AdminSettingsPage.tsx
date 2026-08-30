@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
+import { StorageService } from '../../services/storageService';
 import {
   Settings,
   ShieldCheck,
@@ -14,13 +16,19 @@ import {
 
 export const AdminSettingsPage: React.FC = () => {
   const { showToast } = useToast();
-  const [retentionMonths, setRetentionMonths] = useState(12);
-  const [maxUploadSizeMB, setMaxUploadSizeMB] = useState(5);
-  const [autoCloseDeadlines, setAutoCloseDeadlines] = useState(true);
-  const [emailDigestFrequency, setEmailDigestFrequency] = useState('Daily at 08:00 AM');
+  const { currentUser } = useAuth();
+  const saved = StorageService.getSettings();
+  const [retentionMonths, setRetentionMonths] = useState(saved.retentionMonths);
+  const [maxUploadSizeMB, setMaxUploadSizeMB] = useState(saved.maxUploadSizeMB);
+  const [autoCloseDeadlines, setAutoCloseDeadlines] = useState(saved.autoCloseDeadlines);
+  const [emailDigestFrequency, setEmailDigestFrequency] = useState(saved.emailDigestFrequency);
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+    StorageService.saveSettings(
+      { retentionMonths, maxUploadSizeMB, autoCloseDeadlines, emailDigestFrequency },
+      currentUser
+    );
     showToast('Recruitment portal operational configuration saved.', 'success');
   };
 

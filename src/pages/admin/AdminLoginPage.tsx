@@ -18,23 +18,30 @@ export const AdminLoginPage: React.FC = () => {
   const [email, setEmail] = useState('admin@dypiu.ac.in');
   const [password, setPassword] = useState('UniversitySecure@2026');
   const [selectedRole, setSelectedRole] = useState<UserRole>('super_admin');
-  const { login, switchUserRole } = useAuth();
+  const { login } = useAuth();
   const { showToast } = useToast();
   const navigate = useNavigate();
 
   const handleLogin = (e: React.FormEvent) => {
     e.preventDefault();
-    login(email, selectedRole);
-    switchUserRole(selectedRole);
+    const result = login(email, password, selectedRole);
+    if (!result.ok) {
+      showToast(result.reason || 'Sign in failed.', 'error');
+      return;
+    }
     showToast(`Logged into HR Administration as ${selectedRole.replace('_', ' ').toUpperCase()}`, 'success');
     navigate('/admin/dashboard');
   };
 
+  // Demo personas use the shared demo password for their real account.
   const handleFastLogin = (role: UserRole, emailAddr: string) => {
     setEmail(emailAddr);
     setSelectedRole(role);
-    login(emailAddr, role);
-    switchUserRole(role);
+    const result = login(emailAddr, 'UniversitySecure@2026', role);
+    if (!result.ok) {
+      showToast(result.reason || 'Sign in failed.', 'error');
+      return;
+    }
     showToast(`Logged into HR Portal as ${role.replace('_', ' ').toUpperCase()}`, 'success');
     navigate('/admin/dashboard');
   };

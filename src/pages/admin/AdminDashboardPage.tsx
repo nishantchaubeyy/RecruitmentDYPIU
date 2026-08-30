@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { StorageService } from '../../services/storageService';
 import { Job, Application, AuditLog, Interview } from '../../types';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { isClosingSoon } from '../../utils/jobStatus';
 import {
   Briefcase,
   FileCheck2,
@@ -38,7 +39,7 @@ export const AdminDashboardPage: React.FC = () => {
   const totalApplications = applications.length;
   const underReviewCount = applications.filter(a => a.status === 'Under Review').length;
   const shortlistedCount = applications.filter(a => a.status === 'Shortlisted').length;
-  const closingSoonJobs = jobs.filter(j => j.isClosingSoon && j.status === 'Published').length;
+  const closingSoonJobs = jobs.filter(j => j.status === 'Published' && isClosingSoon(j)).length;
   const upcomingInterviews = interviews.filter(i => i.status === 'Scheduled').length;
 
   // Institute Breakdown
@@ -259,7 +260,7 @@ export const AdminDashboardPage: React.FC = () => {
                   <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden">
                     <div
                       className="bg-[#123A63] h-full"
-                      style={{ width: `${(count / totalApplications) * 100}%` }}
+                      style={{ width: `${totalApplications > 0 ? (count / totalApplications) * 100 : 0}%` }}
                     />
                   </div>
                 </div>

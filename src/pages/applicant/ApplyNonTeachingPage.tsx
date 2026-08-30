@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Job, EducationEntry, ExperienceEntry, ReferenceEntry, ApplicationDocument } from '../../types';
 import { AuditBanner } from '../../components/common/AuditBanner';
+import { isJobClosed } from '../../utils/jobStatus';
 import {
   User,
   GraduationCap,
@@ -30,94 +31,62 @@ export const ApplyNonTeachingPage: React.FC = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [autoSavedTime, setAutoSavedTime] = useState('Just now');
 
-  // Step 1: Personal Details
+  const [firstNameSeed, ...restName] = currentUser.name.trim().split(' ');
+
+  // Step 1: Personal Details — prefilled ONLY from the signed-in candidate's own profile.
   const [personalDetails, setPersonalDetails] = useState({
-    firstName: currentUser.name.split(' ')[0] || 'Amit',
-    lastName: currentUser.name.split(' ')[1] || 'Verma',
-    email: currentUser.email,
-    phone: currentUser.phone || '+91 97112 34567',
+    firstName: currentUser.isGuest ? '' : firstNameSeed || '',
+    lastName: currentUser.isGuest ? '' : restName.join(' '),
+    email: currentUser.isGuest ? '' : currentUser.email,
+    phone: currentUser.phone || '',
     alternatePhone: '',
-    dob: '1992-11-20',
-    gender: 'Male',
-    nationality: 'Indian',
-    currentAddress: 'Flat 301, Marvel Enclave, Viman Nagar, Pune 411014',
-    permanentAddress: 'Flat 301, Marvel Enclave, Viman Nagar, Pune 411014'
+    dob: currentUser.dob || '',
+    gender: currentUser.gender || 'Male',
+    nationality: currentUser.nationality || 'Indian',
+    currentAddress: currentUser.currentAddress || '',
+    permanentAddress: currentUser.permanentAddress || ''
   });
 
   // Step 2: Education
   const [education, setEducation] = useState<EducationEntry[]>([
     {
-      id: 'edu-nt-1',
-      degree: 'B.Tech in Electronics & Telecommunications',
-      fieldOfStudy: 'Networking & Telecommunications',
-      institution: 'MIT World Peace University, Pune',
-      universityBoard: 'MIT-WPU',
-      yearOfPassing: '2014',
-      scorePercentageOrCgpa: '76.4%'
+      id: `edu-nt-${Date.now()}`,
+      degree: '',
+      fieldOfStudy: '',
+      institution: '',
+      universityBoard: '',
+      yearOfPassing: '',
+      scorePercentageOrCgpa: ''
     }
   ]);
 
   // Step 3: Professional Experience
   const [experience, setExperience] = useState<ExperienceEntry[]>([
     {
-      id: 'exp-nt-1',
-      designation: 'Senior Network Administrator',
-      organization: 'Infosys Ltd, Hinjawadi Pune',
-      fromDate: '2019-03-01',
-      isCurrent: true,
-      responsibilitiesSummary: 'Managing Cisco nexus core switches, ASA firewalls, VPN tunnels for campus connecting 4000+ employees.'
+      id: `exp-nt-${Date.now()}`,
+      designation: '',
+      organization: '',
+      fromDate: '',
+      isCurrent: false,
+      responsibilitiesSummary: ''
     }
   ]);
 
-  // Step 4: Skills
-  const [skills, setSkills] = useState<string[]>([
-    'Cisco CCNP',
-    'Fortinet Firewalls',
-    'VLAN/BGP/OSPF',
-    'VMware ESXi',
-    'AWS Cloud Networking'
-  ]);
+  // Step 4: Skills (seeded from the candidate's saved profile skills)
+  const [skills, setSkills] = useState<string[]>(currentUser.skills || []);
   const [newSkill, setNewSkill] = useState('');
 
   // Step 5: Certifications
-  const [certifications, setCertifications] = useState<string[]>([
-    'Cisco Certified Network Professional (CCNP Enterprise)',
-    'AWS Certified Solutions Architect – Associate'
-  ]);
+  const [certifications, setCertifications] = useState<string[]>([]);
   const [newCert, setNewCert] = useState('');
 
   // Step 6: References
   const [references, setReferences] = useState<ReferenceEntry[]>([
-    {
-      id: 'ref-nt-1',
-      name: 'Sunil Nair',
-      designation: 'Delivery Manager – IT Infrastructure',
-      organization: 'Infosys Ltd',
-      email: 'sunil_nair@infosys.com',
-      phone: '+91 99220 54321',
-      relation: 'Reporting Manager'
-    }
+    { id: `ref-nt-${Date.now()}`, name: '', designation: '', organization: '', email: '', phone: '', relation: '' }
   ]);
 
-  // Step 7: Documents
-  const [documents, setDocuments] = useState<ApplicationDocument[]>([
-    {
-      id: 'doc-nt-1',
-      documentType: 'Updated Resume',
-      fileName: 'Amit_Verma_Senior_Network_Engineer.pdf',
-      fileSize: '0.9 MB',
-      uploadedAt: '2026-08-15 10:40',
-      verified: true
-    },
-    {
-      id: 'doc-nt-2',
-      documentType: 'CCNP & AWS Certificates',
-      fileName: 'Certifications_CCNP_AWS.pdf',
-      fileSize: '1.8 MB',
-      uploadedAt: '2026-08-15 10:42',
-      verified: true
-    }
-  ]);
+  // Step 7: Documents — pulled from the candidate's own Document Center vault.
+  const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
 
   // Step 8: Declaration
   const [declarationAgreed, setDeclarationAgreed] = useState(false);
@@ -129,10 +98,29 @@ export const ApplyNonTeachingPage: React.FC = () => {
     }
   }, [jobId]);
 
+  // Attach the candidate's stored documents from the Document Center.
+  useEffect(() => {
+    setDocuments(StorageService.getDocuments(currentUser.id));
+  }, [currentUser.id]);
+
   if (!job) {
     return (
       <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-4">
         <h2 className="text-xl font-bold text-[#123A63]">Job Opportunity Not Found</h2>
+        <Link to="/careers" className="btn-primary text-xs py-2 px-4 inline-block">
+          Browse Vacancies
+        </Link>
+      </div>
+    );
+  }
+
+  if (isJobClosed(job)) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-4">
+        <h2 className="text-xl font-bold text-[#123A63]">Applications Closed</h2>
+        <p className="text-sm text-[#5F6B7A]">
+          The deadline for this vacancy has passed. Please browse other open opportunities.
+        </p>
         <Link to="/careers" className="btn-primary text-xs py-2 px-4 inline-block">
           Browse Vacancies
         </Link>
@@ -152,7 +140,42 @@ export const ApplyNonTeachingPage: React.FC = () => {
     { num: 9, label: 'Preview & Submit' }
   ];
 
+  const validateStep = (step: number): string | null => {
+    const p = personalDetails;
+    switch (step) {
+      case 1:
+        if (!p.firstName.trim() || !p.lastName.trim()) return 'Please enter your first and last name.';
+        if (!p.email.trim()) return 'Please enter your email address.';
+        if (!p.phone.trim()) return 'Please enter your mobile number.';
+        return null;
+      case 2:
+        if (education.length === 0) return 'Add at least one qualification.';
+        if (education.some(e => !e.degree.trim() || !e.institution.trim() || !e.yearOfPassing.trim()))
+          return 'Each qualification needs a degree, institute, and year of passing.';
+        return null;
+      case 3:
+        if (experience.some(x => !x.designation.trim() || !x.organization.trim()))
+          return 'Each experience entry needs a designation and organization.';
+        return null;
+      case 6:
+        if (references.filter(r => r.name.trim() && r.email.trim()).length < 1)
+          return 'Please provide at least one referee with a name and email.';
+        return null;
+      case 7:
+        if (documents.length === 0)
+          return 'No documents found. Please upload your credentials in the Document Center first.';
+        return null;
+      default:
+        return null;
+    }
+  };
+
   const handleNext = () => {
+    const error = validateStep(currentStep);
+    if (error) {
+      showToast(error, 'warning');
+      return;
+    }
     if (currentStep < 9) {
       setCurrentStep(currentStep + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -167,8 +190,18 @@ export const ApplyNonTeachingPage: React.FC = () => {
   };
 
   const handleFinalSubmit = () => {
+    for (const step of [1, 2, 3, 6, 7]) {
+      const error = validateStep(step);
+      if (error) {
+        showToast(error, 'warning');
+        setCurrentStep(step);
+        return;
+      }
+    }
+
     if (!declarationAgreed) {
       showToast('Please confirm and agree to the formal declaration before submitting.', 'warning');
+      setCurrentStep(8);
       return;
     }
 
@@ -221,8 +254,8 @@ export const ApplyNonTeachingPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 text-xs text-[#5F6B7A]">
-            <span className="w-2 h-2 rounded-full bg-[#279B63]"></span>
-            <span>Draft Auto-saved</span>
+            <span className="w-2 h-2 rounded-full bg-[#E8892E]"></span>
+            <span>Draft in progress — submit to finalize (not auto-saved)</span>
           </div>
         </div>
 
@@ -366,6 +399,18 @@ export const ApplyNonTeachingPage: React.FC = () => {
             <div className="space-y-3">
               {education.map((edu, idx) => (
                 <div key={edu.id} className="p-4 bg-gray-50 rounded-lg border border-[#DCE3EA] space-y-3">
+                  <div className="flex justify-between items-center text-xs font-bold text-[#123A63]">
+                    <span>Qualification #{idx + 1}</span>
+                    {education.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setEducation(education.filter(e => e.id !== edu.id))}
+                        className="text-red-500 hover:text-red-700 p-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
                     <div>
                       <label className="form-label">Degree / Diploma *</label>
@@ -395,6 +440,20 @@ export const ApplyNonTeachingPage: React.FC = () => {
                       />
                     </div>
                     <div>
+                      <label className="form-label">Institute / College *</label>
+                      <input
+                        type="text"
+                        required
+                        value={edu.institution}
+                        onChange={e => {
+                          const upd = [...education];
+                          upd[idx].institution = e.target.value;
+                          setEducation(upd);
+                        }}
+                        className="form-input text-xs"
+                      />
+                    </div>
+                    <div>
                       <label className="form-label">University / Board</label>
                       <input
                         type="text"
@@ -404,6 +463,35 @@ export const ApplyNonTeachingPage: React.FC = () => {
                           upd[idx].universityBoard = e.target.value;
                           setEducation(upd);
                         }}
+                        className="form-input text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label">Year of Passing *</label>
+                      <input
+                        type="text"
+                        required
+                        value={edu.yearOfPassing}
+                        onChange={e => {
+                          const upd = [...education];
+                          upd[idx].yearOfPassing = e.target.value;
+                          setEducation(upd);
+                        }}
+                        placeholder="e.g. 2014"
+                        className="form-input text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label">CGPA / Percentage</label>
+                      <input
+                        type="text"
+                        value={edu.scorePercentageOrCgpa}
+                        onChange={e => {
+                          const upd = [...education];
+                          upd[idx].scorePercentageOrCgpa = e.target.value;
+                          setEducation(upd);
+                        }}
+                        placeholder="e.g. 76.4%"
                         className="form-input text-xs"
                       />
                     </div>
@@ -417,14 +505,41 @@ export const ApplyNonTeachingPage: React.FC = () => {
         {/* Step 3: Professional Experience */}
         {currentStep === 3 && (
           <div className="space-y-4">
-            <h2 className="text-base font-bold text-[#123A63] border-b border-gray-100 pb-3 flex items-center gap-2">
-              <Briefcase className="w-5 h-5 text-[#279B63]" />
-              Step 3: Professional Experience History
-            </h2>
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <h2 className="text-base font-bold text-[#123A63] flex items-center gap-2">
+                <Briefcase className="w-5 h-5 text-[#279B63]" />
+                Step 3: Professional Experience History
+              </h2>
+              <button
+                type="button"
+                onClick={() =>
+                  setExperience([
+                    ...experience,
+                    { id: `exp-nt-${Date.now()}`, designation: '', organization: '', fromDate: '', isCurrent: false, responsibilitiesSummary: '' }
+                  ])
+                }
+                className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Position</span>
+              </button>
+            </div>
 
             <div className="space-y-3">
               {experience.map((exp, idx) => (
                 <div key={exp.id} className="p-4 bg-gray-50 rounded-lg border border-[#DCE3EA] space-y-3">
+                  <div className="flex justify-between items-center text-xs font-bold text-[#123A63]">
+                    <span>Experience #{idx + 1}</span>
+                    {experience.length > 1 && (
+                      <button
+                        type="button"
+                        onClick={() => setExperience(experience.filter(e => e.id !== exp.id))}
+                        className="text-red-500 hover:text-red-700 p-1"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                     <div>
                       <label className="form-label">Designation *</label>
@@ -454,6 +569,46 @@ export const ApplyNonTeachingPage: React.FC = () => {
                         className="form-input text-xs"
                       />
                     </div>
+                    <div>
+                      <label className="form-label">Start Date</label>
+                      <input
+                        type="date"
+                        value={exp.fromDate}
+                        onChange={e => {
+                          const upd = [...experience];
+                          upd[idx].fromDate = e.target.value;
+                          setExperience(upd);
+                        }}
+                        className="form-input text-xs"
+                      />
+                    </div>
+                    <div>
+                      <label className="form-label">End Date (blank if current)</label>
+                      <input
+                        type="date"
+                        value={exp.toDate || ''}
+                        onChange={e => {
+                          const upd = [...experience];
+                          upd[idx].toDate = e.target.value;
+                          upd[idx].isCurrent = !e.target.value;
+                          setExperience(upd);
+                        }}
+                        className="form-input text-xs"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="form-label">Key Responsibilities</label>
+                      <textarea
+                        rows={2}
+                        value={exp.responsibilitiesSummary}
+                        onChange={e => {
+                          const upd = [...experience];
+                          upd[idx].responsibilitiesSummary = e.target.value;
+                          setExperience(upd);
+                        }}
+                        className="form-input text-xs"
+                      />
+                    </div>
                   </div>
                 </div>
               ))}
@@ -470,10 +625,34 @@ export const ApplyNonTeachingPage: React.FC = () => {
             </h2>
             <div className="flex flex-wrap gap-2">
               {skills.map((s, idx) => (
-                <span key={idx} className="px-3 py-1 bg-emerald-50 text-[#279B63] border border-emerald-200 rounded text-xs font-semibold">
-                  {s}
+                <span key={idx} className="px-3 py-1.5 bg-emerald-50 text-[#279B63] border border-emerald-200 rounded text-xs font-semibold flex items-center gap-2">
+                  <span>{s}</span>
+                  <button type="button" onClick={() => setSkills(skills.filter((_, i) => i !== idx))} className="text-emerald-700 hover:text-red-600">
+                    &times;
+                  </button>
                 </span>
               ))}
+            </div>
+            <div className="flex gap-2 max-w-md pt-2">
+              <input
+                type="text"
+                value={newSkill}
+                onChange={e => setNewSkill(e.target.value)}
+                placeholder="Add skill (e.g. Cisco CCNP)..."
+                className="form-input text-xs flex-1"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (newSkill.trim()) {
+                    setSkills([...skills, newSkill.trim()]);
+                    setNewSkill('');
+                  }
+                }}
+                className="btn-secondary text-xs px-4"
+              >
+                Add
+              </button>
             </div>
           </div>
         )}
@@ -487,10 +666,34 @@ export const ApplyNonTeachingPage: React.FC = () => {
             </h2>
             <div className="flex flex-wrap gap-2">
               {certifications.map((c, idx) => (
-                <span key={idx} className="px-3 py-1 bg-blue-50 text-[#123A63] border border-blue-200 rounded text-xs font-semibold">
-                  {c}
+                <span key={idx} className="px-3 py-1.5 bg-blue-50 text-[#123A63] border border-blue-200 rounded text-xs font-semibold flex items-center gap-2">
+                  <span>{c}</span>
+                  <button type="button" onClick={() => setCertifications(certifications.filter((_, i) => i !== idx))} className="text-blue-700 hover:text-red-600">
+                    &times;
+                  </button>
                 </span>
               ))}
+            </div>
+            <div className="flex gap-2 max-w-md pt-2">
+              <input
+                type="text"
+                value={newCert}
+                onChange={e => setNewCert(e.target.value)}
+                placeholder="Add certification..."
+                className="form-input text-xs flex-1"
+              />
+              <button
+                type="button"
+                onClick={() => {
+                  if (newCert.trim()) {
+                    setCertifications([...certifications, newCert.trim()]);
+                    setNewCert('');
+                  }
+                }}
+                className="btn-secondary text-xs px-4"
+              >
+                Add
+              </button>
             </div>
           </div>
         )}
@@ -498,14 +701,93 @@ export const ApplyNonTeachingPage: React.FC = () => {
         {/* Step 6: References */}
         {currentStep === 6 && (
           <div className="space-y-4">
-            <h2 className="text-base font-bold text-[#123A63] border-b border-gray-100 pb-3 flex items-center gap-2">
-              <User className="w-5 h-5 text-[#279B63]" />
-              Step 6: Professional References
-            </h2>
+            <div className="flex items-center justify-between border-b border-gray-100 pb-3">
+              <h2 className="text-base font-bold text-[#123A63] flex items-center gap-2">
+                <User className="w-5 h-5 text-[#279B63]" />
+                Step 6: Professional References
+              </h2>
+              <button
+                type="button"
+                onClick={() =>
+                  setReferences([
+                    ...references,
+                    { id: `ref-nt-${Date.now()}`, name: '', designation: '', organization: '', email: '', phone: '', relation: '' }
+                  ])
+                }
+                className="btn-secondary text-xs py-1.5 px-3 flex items-center gap-1"
+              >
+                <Plus className="w-3.5 h-3.5" />
+                <span>Add Reference</span>
+              </button>
+            </div>
             {references.map((r, idx) => (
-              <div key={r.id} className="p-3 bg-gray-50 rounded border border-gray-200 text-xs">
-                <div className="font-bold text-[#123A63]">{r.name}</div>
-                <div className="text-[#5F6B7A]">{r.designation} - {r.organization} ({r.email})</div>
+              <div key={r.id} className="p-4 bg-gray-50 rounded-lg border border-[#DCE3EA] space-y-3">
+                <div className="flex justify-between items-center text-xs font-bold text-[#123A63]">
+                  <span>Referee #{idx + 1}</span>
+                  {references.length > 1 && (
+                    <button
+                      type="button"
+                      onClick={() => setReferences(references.filter(x => x.id !== r.id))}
+                      className="text-red-500 hover:text-red-700 p-1"
+                    >
+                      <Trash2 className="w-3.5 h-3.5" />
+                    </button>
+                  )}
+                </div>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <label className="form-label">Full Name *</label>
+                    <input
+                      type="text"
+                      value={r.name}
+                      onChange={e => {
+                        const upd = [...references];
+                        upd[idx].name = e.target.value;
+                        setReferences(upd);
+                      }}
+                      className="form-input text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Designation & Organization</label>
+                    <input
+                      type="text"
+                      value={r.designation}
+                      onChange={e => {
+                        const upd = [...references];
+                        upd[idx].designation = e.target.value;
+                        setReferences(upd);
+                      }}
+                      className="form-input text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Official Email *</label>
+                    <input
+                      type="email"
+                      value={r.email}
+                      onChange={e => {
+                        const upd = [...references];
+                        upd[idx].email = e.target.value;
+                        setReferences(upd);
+                      }}
+                      className="form-input text-xs"
+                    />
+                  </div>
+                  <div>
+                    <label className="form-label">Phone</label>
+                    <input
+                      type="tel"
+                      value={r.phone}
+                      onChange={e => {
+                        const upd = [...references];
+                        upd[idx].phone = e.target.value;
+                        setReferences(upd);
+                      }}
+                      className="form-input text-xs"
+                    />
+                  </div>
+                </div>
               </div>
             ))}
           </div>

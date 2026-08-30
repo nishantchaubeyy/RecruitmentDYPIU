@@ -1,5 +1,7 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useToast } from '../../context/ToastContext';
+import { useAuth } from '../../context/AuthContext';
+import { StorageService } from '../../services/storageService';
 import { ApplicationDocument } from '../../types';
 import { AuditBanner } from '../../components/common/AuditBanner';
 import {
@@ -18,48 +20,19 @@ import {
 
 export const DocumentCenterPage: React.FC = () => {
   const { showToast } = useToast();
-  const [documents, setDocuments] = useState<ApplicationDocument[]>([
-    {
-      id: 'doc-101',
-      documentType: 'Curriculum Vitae / Resume',
-      fileName: 'Dr_Rajesh_Sharma_Academic_CV_2026.pdf',
-      fileSize: '1.4 MB',
-      uploadedAt: '2026-08-11 14:10',
-      verified: true
-    },
-    {
-      id: 'doc-102',
-      documentType: 'Doctoral Degree & Transcripts',
-      fileName: 'IIT_Bombay_PhD_Degree_Provisional.pdf',
-      fileSize: '2.9 MB',
-      uploadedAt: '2026-08-11 14:15',
-      verified: true
-    },
-    {
-      id: 'doc-103',
-      documentType: 'Experience & Relieving Letters',
-      fileName: 'Symbiosis_Experience_Certificates.pdf',
-      fileSize: '1.8 MB',
-      uploadedAt: '2026-08-11 14:20',
-      verified: true
-    },
-    {
-      id: 'doc-104',
-      documentType: 'Selected Publications & Reprints',
-      fileName: 'IEEE_Transactions_Q1_Papers.pdf',
-      fileSize: '4.2 MB',
-      uploadedAt: '2026-08-11 14:25',
-      verified: true
-    },
-    {
-      id: 'doc-105',
-      documentType: 'Government Identity Proof',
-      fileName: 'Aadhaar_National_ID_Card.pdf',
-      fileSize: '0.6 MB',
-      uploadedAt: '2026-08-11 14:28',
-      verified: true
-    }
-  ]);
+  const { currentUser } = useAuth();
+  const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
+
+  // Load this user's stored documents on mount.
+  useEffect(() => {
+    setDocuments(StorageService.getDocuments(currentUser.id));
+  }, [currentUser.id]);
+
+  // Persist a change and update local state together.
+  const persistDocuments = (next: ApplicationDocument[]) => {
+    setDocuments(next);
+    StorageService.saveDocuments(currentUser.id, next);
+  };
 
   const [selectedType, setSelectedType] = useState('Curriculum Vitae / Resume');
   const [uploading, setUploading] = useState(false);
@@ -87,8 +60,9 @@ export const DocumentCenterPage: React.FC = () => {
       return;
     }
 
-    if (file.size > 5 * 1024 * 1024) {
-      showToast('File size exceeds the 5 MB limit.', 'error');
+    const maxMB = StorageService.getSettings().maxUploadSizeMB;
+    if (file.size > maxMB * 1024 * 1024) {
+      showToast(`File size exceeds the ${maxMB} MB limit.`, 'error');
       return;
     }
 
@@ -110,11 +84,15 @@ export const DocumentCenterPage: React.FC = () => {
             verified: true
           };
 
-          setDocuments(prevDocs => [newDoc, ...prevDocs]);
+          setDocuments(prevDocs => {
+            const next = [newDoc, ...prevDocs];
+            StorageService.saveDocuments(currentUser.id, next);
+            return next;
+          });
           showToast(`${file.name} uploaded successfully to Document Center`, 'success');
           return 0;
         }
-        return prev + 25;
+        return Math.min(prev + 25, 100); // never overshoot 100%
       });
     }, 200);
   };
@@ -133,7 +111,7 @@ export const DocumentCenterPage: React.FC = () => {
   };
 
   const handleDelete = (id: string, name: string) => {
-    setDocuments(documents.filter(d => d.id !== id));
+    persistDocuments(documents.filter(d => d.id !== id));
     showToast(`Removed "${name}" from your vault`, 'info');
   };
 

@@ -2,6 +2,7 @@ import React from 'react';
 import { Link } from 'react-router-dom';
 import { Job } from '../../types';
 import { StatusBadge } from '../common/StatusBadge';
+import { isJobClosed, isClosingSoon as computeClosingSoon } from '../../utils/jobStatus';
 import { Building2, MapPin, Calendar, Clock, ArrowUpRight, GraduationCap, Briefcase, Users } from 'lucide-react';
 
 interface JobCardProps {
@@ -11,8 +12,8 @@ interface JobCardProps {
 
 export const JobCard: React.FC<JobCardProps> = ({ job, variant = 'default' }) => {
   const isTeaching = job.category === 'Teaching';
-  const isClosed = job.status === 'Closed' || job.status === 'Archived';
-  const isClosingSoon = job.isClosingSoon;
+  const isClosed = isJobClosed(job);
+  const isClosingSoon = computeClosingSoon(job);
 
   // Deadline formatting
   const deadlineDate = new Date(job.deadline);

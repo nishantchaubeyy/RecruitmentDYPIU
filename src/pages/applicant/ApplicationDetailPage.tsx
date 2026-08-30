@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { useParams, Link } from 'react-router-dom';
 import { StorageService } from '../../services/storageService';
+import { useAuth } from '../../context/AuthContext';
 import { Application, ApplicationStatus } from '../../types';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import {
@@ -23,14 +24,43 @@ import {
 
 export const ApplicationDetailPage: React.FC = () => {
   const { applicationId } = useParams<{ applicationId: string }>();
+  const { currentUser } = useAuth();
   const [application, setApplication] = useState<Application | null>(null);
+  const [denied, setDenied] = useState(false);
 
   useEffect(() => {
     if (applicationId) {
       const found = StorageService.getApplicationById(applicationId);
-      if (found) setApplication(found);
+      if (!found) {
+        setApplication(null);
+        setDenied(false);
+        return;
+      }
+      // Ownership check: an applicant may only view their own application.
+      const owns =
+        found.applicantId === currentUser.id ||
+        (!!currentUser.email && found.applicantEmail.toLowerCase() === currentUser.email.toLowerCase());
+      if (owns) {
+        setApplication(found);
+        setDenied(false);
+      } else {
+        setApplication(null);
+        setDenied(true);
+      }
     }
-  }, [applicationId]);
+  }, [applicationId, currentUser]);
+
+  if (denied) {
+    return (
+      <div className="bg-white rounded-xl border border-[#DCE3EA] p-12 text-center space-y-3">
+        <h3 className="text-base font-bold text-[#123A63]">Access Denied</h3>
+        <p className="text-xs text-[#5F6B7A]">This application does not belong to your account.</p>
+        <Link to="/applicant/applications" className="btn-primary text-xs py-2 px-4 inline-block">
+          Return to My Applications
+        </Link>
+      </div>
+    );
+  }
 
   if (!application) {
     return (

@@ -5,6 +5,7 @@ import { useAuth } from '../../context/AuthContext';
 import { useToast } from '../../context/ToastContext';
 import { Job, EducationEntry, ExperienceEntry, PublicationEntry, ReferenceEntry, ApplicationDocument } from '../../types';
 import { AuditBanner } from '../../components/common/AuditBanner';
+import { isJobClosed } from '../../utils/jobStatus';
 import {
   User,
   GraduationCap,
@@ -35,137 +36,70 @@ export const ApplyTeachingPage: React.FC = () => {
   const [currentStep, setCurrentStep] = useState(1);
   const [autoSavedTime, setAutoSavedTime] = useState('Just now');
 
-  // Step 1: Personal Details
+  const [firstNameSeed, ...restName] = currentUser.name.trim().split(' ');
+
+  // Step 1: Personal Details — prefilled ONLY from the signed-in candidate's own profile.
   const [personalDetails, setPersonalDetails] = useState({
-    firstName: currentUser.name.split(' ')[0] || 'Rajesh',
-    lastName: currentUser.name.split(' ')[1] || 'Sharma',
-    email: currentUser.email,
-    phone: currentUser.phone || '+91 98230 45678',
-    alternatePhone: '+91 98230 11223',
-    dob: '1990-05-14',
-    gender: 'Male',
-    nationality: 'Indian',
+    firstName: currentUser.isGuest ? '' : firstNameSeed || '',
+    lastName: currentUser.isGuest ? '' : restName.join(' '),
+    email: currentUser.isGuest ? '' : currentUser.email,
+    phone: currentUser.phone || '',
+    alternatePhone: '',
+    dob: currentUser.dob || '',
+    gender: currentUser.gender || 'Male',
+    nationality: currentUser.nationality || 'Indian',
     categoryQuota: 'General',
-    currentAddress: 'B-402, Rohan Viti, Baner, Pune, Maharashtra 411045',
-    permanentAddress: 'B-402, Rohan Viti, Baner, Pune, Maharashtra 411045',
-    linkedinUrl: 'https://linkedin.com/in/rajesh-sharma-ai',
-    googleScholarUrl: 'https://scholar.google.com/citations?user=dypiusharma'
+    currentAddress: currentUser.currentAddress || '',
+    permanentAddress: currentUser.permanentAddress || '',
+    linkedinUrl: '',
+    googleScholarUrl: ''
   });
 
   // Step 2: Academic Qualifications
   const [education, setEducation] = useState<EducationEntry[]>([
     {
-      id: 'edu-1',
-      degree: 'Ph.D. in Computer Science & AI',
-      fieldOfStudy: 'Deep Learning & Natural Language Processing',
-      institution: 'Indian Institute of Technology Bombay',
-      universityBoard: 'IIT Bombay',
-      yearOfPassing: '2021',
-      scorePercentageOrCgpa: '9.4 CGPA'
-    },
-    {
-      id: 'edu-2',
-      degree: 'M.Tech in Computer Engineering',
-      fieldOfStudy: 'Computer Science',
-      institution: 'College of Engineering Pune (COEP)',
-      universityBoard: 'SPPU Pune',
-      yearOfPassing: '2016',
-      scorePercentageOrCgpa: '8.9 CGPA'
+      id: `edu-${Date.now()}`,
+      degree: '',
+      fieldOfStudy: '',
+      institution: '',
+      universityBoard: '',
+      yearOfPassing: '',
+      scorePercentageOrCgpa: ''
     }
   ]);
 
   // Step 3: Teaching Experience
   const [experience, setExperience] = useState<ExperienceEntry[]>([
     {
-      id: 'exp-1',
-      designation: 'Assistant Professor (Ad-hoc)',
-      organization: 'Symbiosis Institute of Technology, Pune',
-      fromDate: '2021-08-01',
-      isCurrent: true,
-      responsibilitiesSummary: 'Teaching undergraduate and postgraduate courses in Deep Learning, NLP; guiding M.Tech thesis projects.',
-      subjectsTaught: 'Deep Learning, NLP, Data Structures'
+      id: `exp-${Date.now()}`,
+      designation: '',
+      organization: '',
+      fromDate: '',
+      isCurrent: false,
+      responsibilitiesSummary: '',
+      subjectsTaught: ''
     }
   ]);
 
   // Step 4: Research & Publications
-  const [publications, setPublications] = useState<PublicationEntry[]>([
-    {
-      id: 'pub-1',
-      title: 'Efficient Multi-modal Attention for Low-resource Indic Dialects',
-      journalOrConference: 'IEEE Transactions on Neural Networks and Learning Systems',
-      publicationType: 'Journal',
-      year: '2023',
-      doiOrLink: '10.1109/TNNLS.2023.328911',
-      indexedIn: 'SCI / Scopus Q1'
-    }
-  ]);
+  const [publications, setPublications] = useState<PublicationEntry[]>([]);
 
   // Step 5: Certifications
-  const [certifications, setCertifications] = useState<string[]>([
-    'NVIDIA Certified Deep Learning Educator',
-    'AWS Certified Machine Learning Specialist'
-  ]);
+  const [certifications, setCertifications] = useState<string[]>([]);
   const [newCert, setNewCert] = useState('');
 
-  // Step 6: Skills
-  const [skills, setSkills] = useState<string[]>([
-    'PyTorch',
-    'Deep Learning',
-    'Transformers',
-    'Curriculum Modernization',
-    'Doctoral Advising'
-  ]);
+  // Step 6: Skills (seeded from the candidate's saved profile skills)
+  const [skills, setSkills] = useState<string[]>(currentUser.skills || []);
   const [newSkill, setNewSkill] = useState('');
 
   // Step 7: References
   const [references, setReferences] = useState<ReferenceEntry[]>([
-    {
-      id: 'ref-1',
-      name: 'Prof. Aniruddha Joshi',
-      designation: 'Senior Professor & Head',
-      organization: 'Department of CSE, IIT Bombay',
-      email: 'ajoshi@cse.iitb.ac.in',
-      phone: '+91 22 2576 7900',
-      relation: 'Ph.D. Dissertation Advisor'
-    },
-    {
-      id: 'ref-2',
-      name: 'Dr. Ketan Kotecha',
-      designation: 'Director & Professor',
-      organization: 'Symbiosis Centre for AI',
-      email: 'director@scai.edu.in',
-      phone: '+91 20 2811 6000',
-      relation: 'Current Academic Supervisor'
-    }
+    { id: `ref-${Date.now()}-a`, name: '', designation: '', organization: '', email: '', phone: '', relation: '' },
+    { id: `ref-${Date.now()}-b`, name: '', designation: '', organization: '', email: '', phone: '', relation: '' }
   ]);
 
-  // Step 8: Documents
-  const [documents, setDocuments] = useState<ApplicationDocument[]>([
-    {
-      id: 'doc-1',
-      documentType: 'Curriculum Vitae',
-      fileName: 'Dr_Rajesh_Sharma_Academic_CV_2026.pdf',
-      fileSize: '1.4 MB',
-      uploadedAt: '2026-08-11 14:10',
-      verified: true
-    },
-    {
-      id: 'doc-2',
-      documentType: 'Ph.D. Degree & Marksheets',
-      fileName: 'IIT_Bombay_PhD_Degree_Certificate.pdf',
-      fileSize: '2.9 MB',
-      uploadedAt: '2026-08-11 14:15',
-      verified: true
-    },
-    {
-      id: 'doc-3',
-      documentType: 'Top 3 Research Papers',
-      fileName: 'IEEE_ACM_Selected_Papers_Compilation.pdf',
-      fileSize: '4.2 MB',
-      uploadedAt: '2026-08-11 14:22',
-      verified: true
-    }
-  ]);
+  // Step 8: Documents — pulled from the candidate's own Document Center vault.
+  const [documents, setDocuments] = useState<ApplicationDocument[]>([]);
 
   // Step 9: Declaration
   const [declarationAgreed, setDeclarationAgreed] = useState(false);
@@ -178,6 +112,11 @@ export const ApplyTeachingPage: React.FC = () => {
       }
     }
   }, [jobId]);
+
+  // Attach the candidate's stored documents from the Document Center.
+  useEffect(() => {
+    setDocuments(StorageService.getDocuments(currentUser.id));
+  }, [currentUser.id]);
 
   // Autosave simulation
   useEffect(() => {
@@ -198,6 +137,20 @@ export const ApplyTeachingPage: React.FC = () => {
     );
   }
 
+  if (isJobClosed(job)) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-20 text-center space-y-4">
+        <h2 className="text-xl font-bold text-[#123A63]">Applications Closed</h2>
+        <p className="text-sm text-[#5F6B7A]">
+          The deadline for this vacancy has passed. Please browse other open opportunities.
+        </p>
+        <Link to="/careers" className="btn-primary text-xs py-2 px-4 inline-block">
+          Browse Vacancies
+        </Link>
+      </div>
+    );
+  }
+
   const stepsList = [
     { num: 1, label: 'Personal Details' },
     { num: 2, label: 'Qualifications' },
@@ -211,7 +164,41 @@ export const ApplyTeachingPage: React.FC = () => {
     { num: 10, label: 'Preview & Submit' }
   ];
 
+  // Returns an error message if the given step is incomplete, else null.
+  const validateStep = (step: number): string | null => {
+    const p = personalDetails;
+    switch (step) {
+      case 1:
+        if (!p.firstName.trim() || !p.lastName.trim()) return 'Please enter your first and last name.';
+        if (!p.email.trim()) return 'Please enter your email address.';
+        if (!p.phone.trim()) return 'Please enter your mobile number.';
+        if (!p.dob) return 'Please enter your date of birth.';
+        if (!p.currentAddress.trim() || !p.permanentAddress.trim()) return 'Please enter your current and permanent address.';
+        return null;
+      case 2:
+        if (education.length === 0) return 'Add at least one academic qualification.';
+        if (education.some(e => !e.degree.trim() || !e.institution.trim() || !e.yearOfPassing.trim()))
+          return 'Each qualification needs a degree, institute, and year of passing.';
+        return null;
+      case 7:
+        if (references.filter(r => r.name.trim() && r.email.trim()).length < 2)
+          return 'Please provide at least two referees with a name and email.';
+        return null;
+      case 8:
+        if (documents.length === 0)
+          return 'No documents found. Please upload your credentials in the Document Center first.';
+        return null;
+      default:
+        return null;
+    }
+  };
+
   const handleNext = () => {
+    const error = validateStep(currentStep);
+    if (error) {
+      showToast(error, 'warning');
+      return;
+    }
     if (currentStep < 10) {
       setCurrentStep(currentStep + 1);
       window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -226,8 +213,19 @@ export const ApplyTeachingPage: React.FC = () => {
   };
 
   const handleFinalSubmit = () => {
+    // Re-validate every gated step before allowing submission.
+    for (const step of [1, 2, 7, 8]) {
+      const error = validateStep(step);
+      if (error) {
+        showToast(error, 'warning');
+        setCurrentStep(step);
+        return;
+      }
+    }
+
     if (!declarationAgreed) {
       showToast('Please confirm and agree to the formal declaration before submitting.', 'warning');
+      setCurrentStep(9);
       return;
     }
 
@@ -282,8 +280,8 @@ export const ApplyTeachingPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2 text-xs text-[#5F6B7A]">
-            <span className="w-2 h-2 rounded-full bg-[#279B63]"></span>
-            <span>Draft Auto-saved at {autoSavedTime}</span>
+            <span className="w-2 h-2 rounded-full bg-[#E8892E]"></span>
+            <span>Draft in progress — submit to finalize (not auto-saved)</span>
           </div>
         </div>
 

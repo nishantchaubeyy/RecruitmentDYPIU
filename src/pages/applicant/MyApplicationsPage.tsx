@@ -23,9 +23,12 @@ export const MyApplicationsPage: React.FC = () => {
   useEffect(() => {
     const all = StorageService.getApplications();
     const userApps = all.filter(
-      a => a.applicantId === currentUser.id || a.applicantEmail.toLowerCase() === currentUser.email.toLowerCase()
+      a =>
+        a.applicantId === currentUser.id ||
+        (!!currentUser.email && a.applicantEmail.toLowerCase() === currentUser.email.toLowerCase())
     );
-    setApplications(userApps.length > 0 ? userApps : all);
+    // Only ever show the current applicant's own submissions.
+    setApplications(userApps);
   }, [currentUser]);
 
   const filtered = applications.filter(app => {

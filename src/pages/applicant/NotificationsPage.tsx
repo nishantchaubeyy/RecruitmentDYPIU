@@ -24,9 +24,16 @@ export const NotificationsPage: React.FC = () => {
   }, [currentUser]);
 
   const loadNotifications = () => {
-    const list = StorageService.getNotifications().filter(
-      n => n.userId === currentUser.id || n.userId === 'all' || n.recipientRole === 'applicant'
-    );
+    const isAdmin = currentUser.role !== 'applicant';
+    const list = StorageService.getNotifications().filter(n => {
+      if (isAdmin) {
+        // Admin portal: HR/committee-directed items only (incl. 'all' broadcasts to staff).
+        const adminRoles = ['hr_admin', 'super_admin', 'selection_committee'];
+        return n.userId === 'all' || (n.recipientRole ? adminRoles.includes(n.recipientRole) : false);
+      }
+      // Applicant portal: only notifications addressed to THIS applicant.
+      return n.userId === currentUser.id && n.recipientRole === 'applicant';
+    });
     setNotifications(list);
   };
 

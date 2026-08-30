@@ -38,6 +38,19 @@ export const CandidateProfilePage: React.FC = () => {
   const [statusModalOpen, setStatusModalOpen] = useState(false);
   const [newCommentText, setNewCommentText] = useState('');
 
+  // Interview scheduling
+  const [interviewModalOpen, setInterviewModalOpen] = useState(false);
+  const [intDate, setIntDate] = useState('');
+  const [intStart, setIntStart] = useState('11:00 AM');
+  const [intEnd, setIntEnd] = useState('12:00 PM');
+  const [intMode, setIntMode] = useState<'Online' | 'On-campus' | 'Hybrid'>('On-campus');
+  const [intVenue, setIntVenue] = useState('');
+  const [intPanel, setIntPanel] = useState('');
+
+  const reviewers = StorageService.getUsers().filter(
+    u => u.role === 'selection_committee' || u.role === 'hr_admin' || u.role === 'super_admin'
+  );
+
   useEffect(() => {
     loadApplication();
   }, [applicationId]);
@@ -72,17 +85,74 @@ export const CandidateProfilePage: React.FC = () => {
 
   const handleConfirmStatusChange = () => {
     if (!selectedNextStatus) return;
+    if (!statusNote.trim()) {
+      showToast('Please enter a resolution / remark for the audit trail.', 'warning');
+      return;
+    }
 
-    StorageService.updateApplicationStatus(
-      application.id,
-      selectedNextStatus,
-      statusNote,
-      currentUser,
-      isCandidateVisible
-    );
+    // Shortlisted → Interview Scheduled goes through the interview scheduler.
+    if (selectedNextStatus === 'Interview Scheduled') {
+      setStatusModalOpen(false);
+      setInterviewModalOpen(true);
+      return;
+    }
 
-    showToast(`Application status updated to "${selectedNextStatus}"`, 'success');
-    setStatusModalOpen(false);
+    try {
+      StorageService.updateApplicationStatus(
+        application.id,
+        selectedNextStatus,
+        statusNote,
+        currentUser,
+        isCandidateVisible
+      );
+      showToast(`Application status updated to "${selectedNextStatus}"`, 'success');
+      setStatusModalOpen(false);
+      loadApplication();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Status update failed.', 'error');
+    }
+  };
+
+  const handleScheduleInterview = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!application) return;
+    if (!intDate || !intVenue.trim()) {
+      showToast('Please provide the interview date and venue / meeting link.', 'warning');
+      return;
+    }
+    try {
+      StorageService.scheduleInterview(
+        {
+          applicationId: application.id,
+          applicationReferenceNumber: application.referenceNumber,
+          candidateName: application.applicantName,
+          candidateEmail: application.applicantEmail,
+          jobId: application.jobId,
+          jobTitle: application.jobTitle,
+          institute: application.institute,
+          scheduledDate: intDate,
+          startTime: intStart,
+          endTime: intEnd,
+          mode: intMode,
+          meetingLinkOrVenue: intVenue,
+          panelMembers: intPanel.split(',').map(p => p.trim()).filter(Boolean)
+        },
+        currentUser
+      );
+      showToast('Interview scheduled and candidate notified.', 'success');
+      setInterviewModalOpen(false);
+      loadApplication();
+    } catch (err) {
+      showToast(err instanceof Error ? err.message : 'Could not schedule interview.', 'error');
+    }
+  };
+
+  const handleAssignReviewer = (reviewerId: string) => {
+    if (!application || !reviewerId) return;
+    const reviewer = reviewers.find(r => r.id === reviewerId);
+    if (!reviewer) return;
+    StorageService.assignReviewer(application.id, reviewer.id, reviewer.name, currentUser);
+    showToast(`Assigned ${reviewer.name} as reviewer.`, 'success');
     loadApplication();
   };
 
@@ -328,6 +398,32 @@ export const CandidateProfilePage: React.FC = () => {
             )}
           </div>
 
+          {/* Reviewer Assignment Box */}
+          <div className="bg-white p-5 rounded-xl border border-[#DCE3EA] shadow-card space-y-3">
+            <h3 className="text-xs font-bold uppercase tracking-wider text-[#123A63] flex items-center gap-1.5 border-b border-gray-100 pb-2">
+              <UserCheck className="w-4 h-4 text-[#007D82]" />
+              Scrutiny Reviewer
+            </h3>
+            <div className="text-[11px] text-[#5F6B7A]">
+              Currently assigned:{' '}
+              <span className="font-semibold text-[#123A63]">
+                {application.assignedReviewerName || 'Unassigned'}
+              </span>
+            </div>
+            <select
+              value={application.assignedReviewerId || ''}
+              onChange={e => handleAssignReviewer(e.target.value)}
+              className="form-input text-xs"
+            >
+              <option value="">Select a reviewer to assign…</option>
+              {reviewers.map(r => (
+                <option key={r.id} value={r.id}>
+                  {r.name} ({r.role.replace('_', ' ')})
+                </option>
+              ))}
+            </select>
+          </div>
+
           {/* Internal HR Comments Box */}
           <div className="bg-white p-5 rounded-xl border border-[#DCE3EA] shadow-card space-y-4">
             <h3 className="text-xs font-bold uppercase tracking-wider text-[#123A63] flex items-center gap-1.5 border-b border-gray-100 pb-2">
@@ -440,10 +536,76 @@ export const CandidateProfilePage: React.FC = () => {
               onClick={handleConfirmStatusChange}
               className="btn-primary text-xs py-2 px-5 font-bold"
             >
-              Confirm & Apply Status Transition
+              {selectedNextStatus === 'Interview Scheduled' ? 'Continue to Scheduling' : 'Confirm & Apply Status Transition'}
             </button>
           </div>
         </div>
+      </Modal>
+
+      {/* Interview Scheduling Modal */}
+      <Modal
+        isOpen={interviewModalOpen}
+        onClose={() => setInterviewModalOpen(false)}
+        title="Schedule Selection Board Interview"
+        subtitle={`Candidate: ${application.applicantName} • ${application.jobTitle}`}
+      >
+        <form onSubmit={handleScheduleInterview} className="space-y-4 text-xs">
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+            <div>
+              <label className="form-label">Date *</label>
+              <input type="date" required value={intDate} onChange={e => setIntDate(e.target.value)} className="form-input text-xs" />
+            </div>
+            <div>
+              <label className="form-label">Start Time</label>
+              <input type="text" value={intStart} onChange={e => setIntStart(e.target.value)} placeholder="11:00 AM" className="form-input text-xs" />
+            </div>
+            <div>
+              <label className="form-label">End Time</label>
+              <input type="text" value={intEnd} onChange={e => setIntEnd(e.target.value)} placeholder="12:00 PM" className="form-input text-xs" />
+            </div>
+          </div>
+
+          <div>
+            <label className="form-label">Mode *</label>
+            <select value={intMode} onChange={e => setIntMode(e.target.value as typeof intMode)} className="form-input text-xs">
+              <option value="On-campus">On-campus</option>
+              <option value="Online">Online</option>
+              <option value="Hybrid">Hybrid</option>
+            </select>
+          </div>
+
+          <div>
+            <label className="form-label">Venue / Meeting Link *</label>
+            <input
+              type="text"
+              required
+              value={intVenue}
+              onChange={e => setIntVenue(e.target.value)}
+              placeholder="Board Room 2, Central Admin Block or https://meet.google.com/..."
+              className="form-input text-xs"
+            />
+          </div>
+
+          <div>
+            <label className="form-label">Panel Members (comma-separated)</label>
+            <input
+              type="text"
+              value={intPanel}
+              onChange={e => setIntPanel(e.target.value)}
+              placeholder="Prof. A (Chair), Dr. B, External Expert"
+              className="form-input text-xs"
+            />
+          </div>
+
+          <div className="pt-3 border-t border-[#DCE3EA] flex justify-end gap-2">
+            <button type="button" onClick={() => setInterviewModalOpen(false)} className="btn-secondary text-xs py-2 px-4">
+              Cancel
+            </button>
+            <button type="submit" className="btn-primary text-xs py-2 px-5 font-bold">
+              Schedule Interview
+            </button>
+          </div>
+        </form>
       </Modal>
     </div>
   );

@@ -4,6 +4,7 @@ import { StorageService } from '../../services/storageService';
 import { Job } from '../../types';
 import { StatusBadge } from '../../components/common/StatusBadge';
 import { useToast } from '../../context/ToastContext';
+import { isJobClosed, isClosingSoon as computeClosingSoon } from '../../utils/jobStatus';
 import {
   Building2,
   MapPin,
@@ -53,7 +54,9 @@ export const JobDetailsPage: React.FC = () => {
   }
 
   const isTeaching = job.category === 'Teaching';
-  const isClosed = job.status === 'Closed' || job.status === 'Archived';
+  // Closed if explicitly closed/archived OR the deadline has passed.
+  const isClosed = isJobClosed(job);
+  const closingSoon = computeClosingSoon(job);
   const applyUrl = `/apply/${job.id}/${isTeaching ? 'teaching' : 'non-teaching'}`;
 
   const deadlineDate = new Date(job.deadline);
@@ -111,7 +114,7 @@ export const JobDetailsPage: React.FC = () => {
           </div>
 
           <div className="flex items-center gap-2">
-            {job.isClosingSoon && !isClosed && <StatusBadge status="Closing Soon" />}
+            {closingSoon && <StatusBadge status="Closing Soon" />}
             {isClosed ? <StatusBadge status="Closed" /> : <StatusBadge status="Published" />}
           </div>
         </div>
@@ -298,7 +301,7 @@ export const JobDetailsPage: React.FC = () => {
                 <Calendar className="w-5 h-5 text-[#E8892E]" />
                 <span className="text-lg font-bold text-[#123A63]">{formattedDeadline}</span>
               </div>
-              {job.isClosingSoon && !isClosed && (
+              {closingSoon && (
                 <div className="mt-2 text-xs font-semibold text-[#E8892E] bg-orange-50 border border-orange-200 p-2 rounded flex items-center gap-1.5">
                   <AlertTriangle className="w-4 h-4 flex-shrink-0" />
                   <span>Closing Soon — Submit your application promptly!</span>

@@ -37,7 +37,13 @@ export const ReportsPage: React.FC = () => {
     return matchInst && matchCat;
   });
 
-  const totalVacancies = jobs.length;
+  const filteredJobs = jobs.filter(j => {
+    const matchInst = selectedInstitute === 'All' || j.institute === selectedInstitute;
+    const matchCat = selectedCategory === 'All' || j.category === selectedCategory;
+    return matchInst && matchCat;
+  });
+
+  const totalVacancies = filteredJobs.length;
   const totalApps = filteredApplications.length;
   const shortlisted = filteredApplications.filter(a => a.status === 'Shortlisted').length;
   const underReview = filteredApplications.filter(a => a.status === 'Under Review').length;
@@ -45,11 +51,39 @@ export const ReportsPage: React.FC = () => {
   const selected = filteredApplications.filter(a => a.status === 'Selected').length;
   const rejected = filteredApplications.filter(a => a.status === 'Rejected' || a.status === 'Not Selected').length;
 
-  const handleExport = (format: 'CSV' | 'Excel' | 'PDF') => {
-    showToast(`Generating ${format} recruitment analytics report...`, 'info');
-    setTimeout(() => {
-      showToast(`${format} report downloaded successfully.`, 'success');
-    }, 800);
+  // Funnel counts derived from real data; percentages relative to total received.
+  const pct = (n: number) => (totalApps > 0 ? Math.round((n / totalApps) * 100) : 0);
+  const passedScreening = underReview + shortlisted + interviewed + selected;
+  const funnel = [
+    { label: 'Applications Received', count: totalApps, color: 'bg-[#123A63]', pct: pct(totalApps) },
+    { label: 'Passed Initial Eligibility Screening', count: passedScreening, color: 'bg-[#007D82]', pct: pct(passedScreening) },
+    { label: 'Shortlisted for Technical Presentation', count: shortlisted + interviewed + selected, color: 'bg-[#279B63]', pct: pct(shortlisted + interviewed + selected) },
+    { label: 'Interviewed by Selection Panel', count: interviewed + selected, color: 'bg-indigo-600', pct: pct(interviewed + selected) },
+    { label: 'Final Selected / Appointed', count: selected, color: 'bg-emerald-600', pct: pct(selected) }
+  ];
+
+  const handleExport = (format: 'CSV' | 'PDF') => {
+    if (format === 'PDF') {
+      // Use the browser's print-to-PDF for a formatted report.
+      showToast('Opening print dialog — choose "Save as PDF".', 'info');
+      window.print();
+      return;
+    }
+    // Real CSV export of the (filtered) position-wise summary.
+    const headers = ['Position,Reference,Category,Institute,Openings,Applications,Shortlisted,Status'];
+    const rows = filteredJobs.map(j => {
+      const jApps = filteredApplications.filter(a => a.jobId === j.id);
+      const jShort = jApps.filter(a => ['Shortlisted', 'Interview Scheduled', 'Interview Completed', 'Selected'].includes(a.status));
+      return `"${j.title}","${j.referenceNumber}","${j.category}","${j.institute}",${j.positions},${jApps.length},${jShort.length},"${j.status}"`;
+    });
+    const csv = 'data:text/csv;charset=utf-8,' + [headers, ...rows].join('\n');
+    const link = document.createElement('a');
+    link.setAttribute('href', encodeURI(csv));
+    link.setAttribute('download', `DYPIU_Recruitment_Report_${new Date().toISOString().split('T')[0]}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    showToast('Recruitment analytics exported to CSV.', 'success');
   };
 
   return (
@@ -160,13 +194,7 @@ export const ReportsPage: React.FC = () => {
         </h3>
 
         <div className="space-y-3">
-          {[
-            { label: 'Applications Received', count: totalApps, color: 'bg-[#123A63]', pct: 100 },
-            { label: 'Passed Initial Eligibility Screening', count: underReview + shortlisted + interviewed + selected, color: 'bg-[#007D82]', pct: 85 },
-            { label: 'Shortlisted for Technical Presentation', count: shortlisted + interviewed + selected, color: 'bg-[#279B63]', pct: 45 },
-            { label: 'Interviewed by Selection Panel', count: interviewed + selected, color: 'bg-indigo-600', pct: 25 },
-            { label: 'Final Selected / Appointed', count: selected, color: 'bg-emerald-600', pct: 12 }
-          ].map((bar, idx) => (
+          {funnel.map((bar, idx) => (
             <div key={idx} className="space-y-1 text-xs">
               <div className="flex justify-between font-semibold text-[#172033]">
                 <span>{bar.label}</span>
@@ -204,8 +232,8 @@ export const ReportsPage: React.FC = () => {
               </tr>
             </thead>
             <tbody className="divide-y divide-[#DCE3EA]">
-              {jobs.map(j => {
-                const jApps = applications.filter(a => a.jobId === j.id);
+              {filteredJobs.map(j => {
+                const jApps = filteredApplications.filter(a => a.jobId === j.id);
                 const jShort = jApps.filter(a => a.status === 'Shortlisted' || a.status === 'Interview Scheduled' || a.status === 'Interview Completed');
                 return (
                   <tr key={j.id} className="hover:bg-[#F0F5FA]/40 transition">

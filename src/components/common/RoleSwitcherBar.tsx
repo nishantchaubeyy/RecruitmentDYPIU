@@ -5,10 +5,13 @@ import { ShieldCheck, UserCheck, Users, GraduationCap, ArrowRight, Sparkles, Che
 import { Link, useNavigate, useLocation } from 'react-router-dom';
 
 export const RoleSwitcherBar: React.FC = () => {
-  const { currentUser, switchUserRole } = useAuth();
+  const { currentUser, switchUserRole, isSandbox } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
   const [isOpen, setIsOpen] = useState(false);
+
+  // Persona switching is a sandbox-only affordance; hidden in normal builds.
+  if (!isSandbox) return null;
 
   const roles: { role: UserRole; label: string; icon: React.ComponentType<{ className?: string }>; desc: string }[] = [
     { role: 'applicant', label: 'Applicant Candidate', icon: GraduationCap, desc: 'Browse, Apply, Self-Service Workspace' },

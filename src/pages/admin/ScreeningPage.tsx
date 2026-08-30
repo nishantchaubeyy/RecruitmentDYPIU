@@ -30,16 +30,26 @@ export const ScreeningPage: React.FC = () => {
   const filteredApps = applications.filter(a => a.status === currentStage);
 
   const handleBulkAction = (newStatus: ApplicationStatus) => {
+    let updated = 0;
+    let skipped = 0;
     filteredApps.forEach(app => {
-      StorageService.updateApplicationStatus(
-        app.id,
-        newStatus,
-        `Batch transition to ${newStatus} by ${currentUser.name}`,
-        currentUser,
-        true
-      );
+      try {
+        StorageService.updateApplicationStatus(
+          app.id,
+          newStatus,
+          `Batch transition to ${newStatus} by ${currentUser.name}`,
+          currentUser,
+          true
+        );
+        updated++;
+      } catch {
+        skipped++; // invalid transition for this dossier's current stage
+      }
     });
-    showToast(`Updated ${filteredApps.length} dossiers to ${newStatus}`, 'success');
+    showToast(
+      `Updated ${updated} dossier(s) to ${newStatus}${skipped ? ` — ${skipped} skipped (invalid transition)` : ''}`,
+      skipped ? 'warning' : 'success'
+    );
     setApplications(StorageService.getApplications());
   };
 

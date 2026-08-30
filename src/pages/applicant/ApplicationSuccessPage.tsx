@@ -21,16 +21,10 @@ export const ApplicationSuccessPage: React.FC = () => {
     institute?: string;
   };
 
-  const app = state?.application || {
-    id: 'app-sample',
-    referenceNumber: 'APP-2026-000124',
-    jobTitle: 'Assistant Professor (Artificial Intelligence & Machine Learning)',
-    institute: 'School of Engineering & Technology',
-    applicantEmail: 'candidate@example.com',
-    appliedAt: new Date().toISOString().replace('T', ' ').substring(0, 16)
-  };
+  const app = state?.application;
 
   useEffect(() => {
+    if (!app) return;
     // Fire festive celebration confetti
     try {
       confetti({
@@ -41,7 +35,28 @@ export const ApplicationSuccessPage: React.FC = () => {
     } catch {
       // ignore
     }
-  }, []);
+  }, [app]);
+
+  // Reached without a real submission (e.g. direct navigation / refresh).
+  if (!app) {
+    return (
+      <div className="max-w-2xl mx-auto px-4 py-20 text-center space-y-4">
+        <h1 className="text-xl font-bold text-[#123A63]">No Recent Submission Found</h1>
+        <p className="text-xs text-[#5F6B7A] max-w-md mx-auto">
+          This acknowledgment page is shown right after you submit an application. To review your
+          existing applications, open your dashboard.
+        </p>
+        <div className="flex items-center justify-center gap-3 pt-2">
+          <Link to="/applicant/applications" className="btn-primary text-xs py-2.5 px-5 font-bold inline-block">
+            My Applications
+          </Link>
+          <Link to="/careers" className="btn-secondary text-xs py-2.5 px-5 inline-block">
+            Browse Vacancies
+          </Link>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-3xl mx-auto px-4 py-16 text-center space-y-8">

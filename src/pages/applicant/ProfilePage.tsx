@@ -24,27 +24,30 @@ export const ProfilePage: React.FC = () => {
   const [personal, setPersonal] = useState({
     name: currentUser.name,
     email: currentUser.email,
-    phone: currentUser.phone || '+91 98230 45678',
-    gender: 'Male',
-    dob: '1990-05-14',
-    nationality: 'Indian',
-    currentAddress: 'B-402, Rohan Viti, Baner, Pune, Maharashtra 411045',
-    permanentAddress: 'B-402, Rohan Viti, Baner, Pune, Maharashtra 411045'
+    phone: currentUser.phone || '',
+    gender: currentUser.gender || 'Male',
+    dob: currentUser.dob || '',
+    nationality: currentUser.nationality || 'Indian',
+    currentAddress: currentUser.currentAddress || '',
+    permanentAddress: currentUser.permanentAddress || ''
   });
 
-  const [skills, setSkills] = useState<string[]>([
-    'Machine Learning',
-    'Deep Learning',
-    'PyTorch',
-    'Python',
-    'Academic Mentoring',
-    'Curriculum Design'
-  ]);
+  const [skills, setSkills] = useState<string[]>(currentUser.skills || []);
   const [newSkill, setNewSkill] = useState('');
 
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
-    updateCurrentUser({ name: personal.name, phone: personal.phone });
+    // Persist all editable master-profile fields (used to prefill applications).
+    updateCurrentUser({
+      name: personal.name,
+      phone: personal.phone,
+      gender: personal.gender,
+      dob: personal.dob,
+      nationality: personal.nationality,
+      currentAddress: personal.currentAddress,
+      permanentAddress: personal.permanentAddress,
+      skills
+    });
     showToast('Candidate profile updated successfully', 'success');
   };
 

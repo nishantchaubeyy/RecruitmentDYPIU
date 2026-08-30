@@ -36,7 +36,11 @@ export const AdminLayout: React.FC = () => {
   const [screeningOpen, setScreeningOpen] = useState(true);
 
   const notifications = StorageService.getNotifications().filter(
-    n => (n.recipientRole === 'hr_admin' || n.recipientRole === 'super_admin' || n.userId === 'all') && !n.isRead
+    n =>
+      (n.userId === 'all' ||
+        n.recipientRole === 'hr_admin' ||
+        n.recipientRole === 'super_admin' ||
+        n.recipientRole === 'selection_committee') && !n.isRead
   );
 
   const isSuperAdmin = currentUser.role === 'super_admin';

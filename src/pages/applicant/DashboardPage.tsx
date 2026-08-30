@@ -25,13 +25,14 @@ export const DashboardPage: React.FC = () => {
   const [applications, setApplications] = useState<Application[]>([]);
 
   useEffect(() => {
-    // Fetch applications belonging to this applicant or all if demo
+    // Fetch only the applications belonging to the signed-in applicant.
     const allApps = StorageService.getApplications();
     const userApps = allApps.filter(
-      a => a.applicantId === currentUser.id || a.applicantEmail.toLowerCase() === currentUser.email.toLowerCase()
+      a =>
+        a.applicantId === currentUser.id ||
+        (!!currentUser.email && a.applicantEmail.toLowerCase() === currentUser.email.toLowerCase())
     );
-    // If empty for current user, show all apps for easy demonstration
-    setApplications(userApps.length > 0 ? userApps : allApps.slice(0, 3));
+    setApplications(userApps);
   }, [currentUser]);
 
   const submittedCount = applications.filter(a => a.status === 'Submitted').length;
